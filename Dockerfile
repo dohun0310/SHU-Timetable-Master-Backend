@@ -1,6 +1,9 @@
-FROM node:24-bookworm-slim AS dependencies
+FROM node:26-bookworm-slim AS base
 WORKDIR /app
-RUN corepack enable
+# Node 25부터 Corepack이 기본 포함되지 않으므로 직접 설치
+RUN npm install -g corepack@0.37.0 && corepack enable
+
+FROM base AS dependencies
 COPY package.json yarn.lock .yarnrc.yml ./
 RUN yarn install --immutable
 
@@ -9,13 +12,11 @@ COPY tsconfig.json tsconfig.build.json ./
 COPY src ./src
 RUN yarn build:offline
 
-FROM node:24-bookworm-slim AS runtime
-WORKDIR /app
+FROM base AS runtime
 ENV NODE_ENV=production \
     PORT=3000 \
     CATALOG_PATH=/app/generated/catalog.json \
     CORS_ORIGIN=*
-RUN corepack enable
 COPY package.json yarn.lock .yarnrc.yml ./
 RUN yarn workspaces focus --production && yarn cache clean
 COPY --from=builder /app/dist ./dist
