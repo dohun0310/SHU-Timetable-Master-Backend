@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "type": "module",
-  "packageManager": "yarn@4.17.1",
+  "packageManager": "yarn@4.19.0",
   "scripts": {
     "build": "yarn catalog:generate && yarn build:server",
     "build:offline": "yarn build:server",
