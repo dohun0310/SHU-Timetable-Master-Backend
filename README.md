@@ -6,14 +6,17 @@ SAP 강좌 조회 페이지를 빌드 시점에 Playwright로 수집해 `generat
 
 ## 요구 환경
 
-- Node.js 24 이상
+- Node.js 26 이상
 - Corepack 및 Yarn 4
 - 로컬 수집 시 Playwright Chromium
 - 컨테이너 실행 시 Docker
 
 ## 설치
 
+Node.js 25부터 Corepack이 기본 포함되지 않으므로 먼저 설치합니다.
+
 ```bash
+npm install -g corepack
 corepack enable
 yarn install --immutable
 yarn playwright:install
