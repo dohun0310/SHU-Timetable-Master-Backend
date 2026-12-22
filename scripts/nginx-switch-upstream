@@ -69,6 +69,15 @@ next="${STATE_DIR}/${service}.conf.next"
 
 mkdir -p "$STATE_DIR"
 
+# 여러 서비스가 같은 Nginx를 쓰므로 호스트 전체에서 한 번에 하나의 전환만 진행한다.
+# 서비스별 Jenkins lock으로는 다른 서비스의 전환과 겹치는 것을 막을 수 없다.
+exec 9>"${STATE_DIR}/lock"
+
+if ! flock -w 60 9; then
+  printf 'Timed out waiting for another upstream switch\n' >&2
+  exit 1
+fi
+
 # 이전 버전은 백업을 include 디렉터리에 만들었다. 중단된 전환이 남긴 백업이 있으면
 # include 패턴이 *일 때 같은 upstream이 두 번 정의되어 설정 검사가 실패한다.
 rm -f "${target}.bak"
