@@ -1,4 +1,5 @@
-FROM node:26-bookworm-slim AS base
+# node:26-bookworm-slim (2026-12-22에 확인한 digest로 고정)
+FROM node@sha256:91800df00693b328158b9ed5ed77eb28d63afdba500fed37789eed57dc17e214 AS base
 WORKDIR /app
 # Node 25부터 Corepack이 기본 포함되지 않으므로 직접 설치
 RUN npm install -g corepack@0.37.0 && corepack enable
