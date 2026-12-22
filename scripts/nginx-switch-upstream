@@ -10,6 +10,9 @@
 set -eu
 
 UPSTREAM_DIR="${UPSTREAM_DIR:-/etc/nginx/upstream}"
+# 백업과 임시 파일은 Nginx가 include하는 디렉터리 밖에 둔다.
+# upstream 디렉터리와 같은 파일 시스템에 있어야 mv로 파일을 한 번에 바꿀 수 있다.
+STATE_DIR="${STATE_DIR:-${UPSTREAM_DIR%/}.state}"
 NGINX_BIN="${NGINX_BIN:-nginx}"
 
 usage() {
@@ -61,13 +64,21 @@ if [ ! -f "$target" ]; then
 fi
 
 upstream_name="$(printf '%s' "$service" | tr '-' '_')"
-backup="${target}.bak"
+backup="${STATE_DIR}/${service}.conf.bak"
+next="${STATE_DIR}/${service}.conf.next"
 
-cp "$target" "$backup"
+mkdir -p "$STATE_DIR"
+
+# 이전 버전은 백업을 include 디렉터리에 만들었다. 중단된 전환이 남긴 백업이 있으면
+# include 패턴이 *일 때 같은 upstream이 두 번 정의되어 설정 검사가 실패한다.
+rm -f "${target}.bak"
+
+cp -p "$target" "$backup"
+cp -p "$target" "$next"
 
 restore() {
   if [ -f "$backup" ]; then
-    mv "$backup" "$target"
+    mv -f "$backup" "$target"
   fi
 }
 
@@ -76,7 +87,9 @@ cleanup_failed() {
   "$NGINX_BIN" -t >/dev/null 2>&1 || true
 }
 
-printf 'upstream %s { server 127.0.0.1:%s; }\n' "$upstream_name" "$port" > "$target"
+# 새 내용을 임시 파일에 다 쓴 뒤 mv로 바꾼다. Nginx가 반쯤 쓰인 파일을 읽지 않는다.
+printf 'upstream %s { server 127.0.0.1:%s; }\n' "$upstream_name" "$port" > "$next"
+mv -f "$next" "$target"
 
 if ! "$NGINX_BIN" -t; then
   printf 'Configuration test failed; restoring previous upstream\n' >&2
