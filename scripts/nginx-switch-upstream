@@ -78,6 +78,11 @@ if ! flock -w 60 9; then
   exit 1
 fi
 
+# 여기부터는 중단 신호를 무시한다. Jenkins가 빌드를 중단하면 sudo가 이 스크립트에도
+# TERM을 전달한다. 전환을 끝내거나 원래 상태로 되돌린 뒤에 종료해야 upstream 파일과
+# Nginx가 읽은 설정이 어긋나지 않는다.
+trap '' HUP INT TERM
+
 # 이전 버전은 백업을 include 디렉터리에 만들었다. 중단된 전환이 남긴 백업이 있으면
 # include 패턴이 *일 때 같은 upstream이 두 번 정의되어 설정 검사가 실패한다.
 rm -f "${target}.bak"
