@@ -179,6 +179,22 @@ describe("POST /api/timetables/generate", () => {
     }).expect(400);
 
     expect(response.body.error.message).toContain("no-such-course");
+    expect(response.body.error.details).toEqual([{ id: "no-such-course" }]);
+  });
+
+  it("lists every unknown course id once in details", async () => {
+    const response = await generate({
+      baskets: [
+        { label: "자료구조", courseIds: ["ds-001", "gone-001"] },
+        { label: "알고리즘", courseIds: ["gone-002", "algo-001"] },
+        { label: "교양", courseIds: ["gone-001"] },
+      ],
+    }).expect(400);
+
+    expect(response.body.error).toEqual({
+      message: "강좌를 찾을 수 없습니다: gone-001, gone-002",
+      details: [{ id: "gone-001" }, { id: "gone-002" }],
+    });
   });
 
   it("rejects a body with no basket", async () => {
