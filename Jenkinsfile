@@ -10,6 +10,7 @@ pipeline {
         string(name: 'HOST_PORT', defaultValue: '8971', description: 'Primary loopback port exposed to Nginx')
         string(name: 'ALT_PORT', defaultValue: '8981', description: 'Alternate loopback port used while switching')
         string(name: 'DOCKER_NETWORK', defaultValue: 'shu-timetable-master', description: 'Existing Docker network shared with the frontend')
+        string(name: 'IMAGE_TAG', defaultValue: '', description: 'Existing local image tag (commit SHA) to redeploy without building; leave empty to build')
     }
 
     environment {
@@ -46,11 +47,23 @@ pipeline {
                     env.DOCKER_BUILD_TAG = (
                         env.BUILD_TAG ?: "build-${env.BUILD_NUMBER}"
                     ).replaceAll(/[^A-Za-z0-9_.-]/, '-')
+
+                    // IMAGE_TAG가 있으면 빌드하지 않고 호스트에 남아 있는 그 이미지를 다시 배포한다.
+                    def rollbackTag = (params.IMAGE_TAG ?: '').trim()
+                    env.ROLLBACK = rollbackTag ? 'true' : 'false'
+                    env.RELEASE_TAG = rollbackTag ?: env.GIT_COMMIT
+
+                    if (env.ROLLBACK == 'true' && env.DEPLOY_TARGET != 'true') {
+                        error("IMAGE_TAG can only be deployed from the ${env.DEPLOY_BRANCH} branch")
+                    }
                 }
             }
         }
 
         stage('Install') {
+            when {
+                environment name: 'ROLLBACK', value: 'false'
+            }
             steps {
                 sh '''
                     set -eu
@@ -61,6 +74,9 @@ pipeline {
         }
 
         stage('Generate catalog') {
+            when {
+                environment name: 'ROLLBACK', value: 'false'
+            }
             steps {
                 withCredentials([file(credentialsId: env.APP_ENV_CREDENTIALS_ID, variable: 'APP_ENV_FILE')]) {
                     sh '''
@@ -75,6 +91,9 @@ pipeline {
         }
 
         stage('Verify') {
+            when {
+                environment name: 'ROLLBACK', value: 'false'
+            }
             steps {
                 sh '''
                     set -eu
@@ -87,10 +106,28 @@ pipeline {
         }
 
         stage('Build image') {
+            when {
+                environment name: 'ROLLBACK', value: 'false'
+            }
             steps {
                 sh '''
                     set -eu
                     docker build --pull --tag "${IMAGE_NAME}:${GIT_COMMIT}" .
+                '''
+            }
+        }
+
+        stage('Check image') {
+            when {
+                environment name: 'ROLLBACK', value: 'true'
+            }
+            steps {
+                sh '''
+                    set -eu
+                    if ! docker image inspect "${IMAGE_NAME}:${RELEASE_TAG}" >/dev/null 2>&1; then
+                        echo "Image not found on this host: ${IMAGE_NAME}:${RELEASE_TAG}" >&2
+                        exit 1
+                    fi
                 '''
             }
         }
@@ -103,7 +140,7 @@ pipeline {
                 withCredentials([file(credentialsId: env.APP_ENV_CREDENTIALS_ID, variable: 'APP_ENV_FILE')]) {
                     sh '''
                         set -eu
-                        RELEASE_IMAGE="${IMAGE_NAME}:${GIT_COMMIT}" \
+                        RELEASE_IMAGE="${IMAGE_NAME}:${RELEASE_TAG}" \
                         CANDIDATE_NAME="${CONTAINER_NAME}-candidate-${DOCKER_BUILD_TAG}" \
                         ./scripts/deploy-container.sh smoke
                     '''
@@ -121,12 +158,12 @@ pipeline {
                         withCredentials([file(credentialsId: env.APP_ENV_CREDENTIALS_ID, variable: 'APP_ENV_FILE')]) {
                             sh '''
                                 set -eu
-                                RELEASE_IMAGE="${IMAGE_NAME}:${GIT_COMMIT}" \
+                                RELEASE_IMAGE="${IMAGE_NAME}:${RELEASE_TAG}" \
                                 CANDIDATE_NAME="${CONTAINER_NAME}-candidate-${DOCKER_BUILD_TAG}" \
                                 DOCKER_NETWORK="${DOCKER_NETWORK}" \
                                 ./scripts/deploy-container.sh smoke
 
-                                RELEASE_IMAGE="${IMAGE_NAME}:${GIT_COMMIT}" \
+                                RELEASE_IMAGE="${IMAGE_NAME}:${RELEASE_TAG}" \
                                 HOST_PORT="${HOST_PORT}" \
                                 ALT_PORT="${ALT_PORT}" \
                                 CONTAINER_NAME="${CONTAINER_NAME}" \
