@@ -1,5 +1,7 @@
 import { resolve } from "node:path";
+import { parseArgs } from "node:util";
 
+import { assertCatalogNotShrunk } from "../src/application/use-cases/check-catalog-shrinkage.js";
 import { GenerateCourseCatalog } from "../src/application/use-cases/generate-course-catalog.js";
 import { PrepareCourseCatalogSession } from "../src/application/use-cases/prepare-course-catalog-session.js";
 import { loadAppConfigFromDotenv } from "../src/config/app-config.js";
@@ -10,6 +12,7 @@ import {
   formatProgress,
 } from "../src/infrastructure/console/collection-progress-reporter.js";
 import { JsonFileCourseCatalogRepository } from "../src/infrastructure/json/json-file-course-catalog-repository.js";
+import { loadCourseCatalog } from "../src/infrastructure/json/load-course-catalog.js";
 import {
   PlaywrightCourseCatalogPage,
   shinhanSapPageSelectors,
@@ -18,6 +21,12 @@ import { ShinhanSapCourseCollector } from "../src/infrastructure/sap/shinhan-sap
 
 async function main(): Promise<void> {
   const config = loadAppConfigFromDotenv();
+
+  // 직전 카탈로그를 주면 새로 수집한 강좌 수와 비교해, 크게 줄었을 때 저장하지 않고 실패한다.
+  // 수집을 시작하기 전에 읽어 두어야 경로가 틀렸을 때 수집을 기다리지 않고 바로 멈춘다.
+  const { values } = parseArgs({ options: { "previous-catalog": { type: "string" } } });
+  const previousPath = values["previous-catalog"];
+  const previous = previousPath ? await loadCourseCatalog(resolve(previousPath)) : null;
 
   // 학과 순회는 학과마다 페이지를 통째로 다시 로드해야 한다. 세션이 독립된 페이지를 여러 개 띄워 나눠 맡긴다.
   const pages = Array.from(
@@ -64,6 +73,14 @@ async function main(): Promise<void> {
       sourceUrl: config.sapCourseUrl,
       rawCourses,
     });
+    if (previous) {
+      assertCatalogNotShrunk(previous, catalog);
+      console.log(
+        `직전 카탈로그(${previous.meta.academicYear}학년도 ${previous.meta.semester}, ` +
+          `${previous.meta.courseCount}건)와 강좌 수를 비교했습니다.`,
+      );
+    }
+
     const outputPath = resolve("generated/catalog.json");
     await new JsonFileCourseCatalogRepository(outputPath).save(catalog);
 
