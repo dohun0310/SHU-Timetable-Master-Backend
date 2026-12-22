@@ -55,7 +55,6 @@ cp .env.example .env
 | -------------- | ------------------------ | --------------------------------- |
 | `PORT`         | `3000`                   | API 서버 포트(1~65535)            |
 | `CATALOG_PATH` | `generated/catalog.json` | 서버가 시작 시 읽을 카탈로그 경로 |
-| `CORS_ORIGIN`  | `*`                      | 허용할 프론트엔드 Origin          |
 
 ## 데이터 생성과 빌드
 
@@ -264,7 +263,6 @@ yarn docker:build:offline
 docker run --rm \
   --name shu-timetable-master-backend \
   -p 3000:3000 \
-  -e CORS_ORIGIN=https://your-frontend.example.com \
   shu-timetable-master-backend
 ```
 
