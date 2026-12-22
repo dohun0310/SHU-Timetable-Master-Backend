@@ -15,6 +15,31 @@ import {
   type GenerateTimetablesRequest,
 } from "../http/timetable-request-schema.js";
 
+// 같은 과목의 다른 분반을 두 바구니에 담으면 두 분반을 함께 골라 학점이 두 번 들어간다.
+// 한 과목의 분반은 한 바구니에 모아 담아야 하므로, 다른 바구니에 다시 나온 과목을 짚어 거부한다.
+function rejectSameCourseInBaskets(baskets: TimetableBasket[]): void {
+  const owners = new Map<string, number>();
+  const issues: Array<{ field: string; message: string }> = [];
+
+  for (const [basketIndex, basket] of baskets.entries()) {
+    for (const [courseIndex, course] of basket.courses.entries()) {
+      const owner = owners.get(course.courseCode);
+      if (owner === undefined) {
+        owners.set(course.courseCode, basketIndex);
+      } else if (owner !== basketIndex) {
+        issues.push({
+          field: `baskets.${basketIndex}.courseIds.${courseIndex}`,
+          message: `같은 과목(${course.courseCode})이 다른 바구니(${baskets[owner]!.label})에도 있습니다.`,
+        });
+      }
+    }
+  }
+
+  if (issues.length > 0) {
+    throw new HttpError(400, "잘못된 시간표 생성 요청입니다.", issues);
+  }
+}
+
 function resolveBaskets(
   request: GenerateTimetablesRequest,
   search: SearchCourses,
@@ -54,6 +79,7 @@ export function createTimetablesRouter(
     }
 
     const baskets = resolveBaskets(parsed.data, search);
+    rejectSameCourseInBaskets(baskets);
     const { credits, ...rest } = parsed.data.constraints ?? {};
 
     try {
