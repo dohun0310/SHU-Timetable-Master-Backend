@@ -139,7 +139,12 @@ export class TimetableGenerator {
       }
 
       if (position === -1) {
-        if (constraints.minCredits === undefined || credits >= constraints.minCredits) {
+        // 바구니가 모두 선택이면 아무것도 고르지 않은 조합도 끝까지 내려온다. 강좌가 없는 시간표는
+        // 결과가 아니므로 세지 않는다.
+        if (
+          chosen.length > 0 &&
+          (constraints.minCredits === undefined || credits >= constraints.minCredits)
+        ) {
           found.push(
             chosen
               .toSorted((left, right) => left.position - right.position)
