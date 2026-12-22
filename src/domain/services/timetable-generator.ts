@@ -54,8 +54,17 @@ type Domains = (number[] | null)[];
 // 후보가 많으면 조합 수가 폭발한다. 탐색 노드에 상한을 두고, 걸리면 잘렸다고 알린다.
 const maxSearchNodes = 200_000;
 
+// 탐색은 요청을 처리하는 스레드에서 돈다. 요청 하나가 다른 API 응답을 오래 붙잡지 않도록
+// 탐색 시간에도 상한을 두고, 넘으면 노드 상한과 마찬가지로 잘렸다고 알린다.
+const searchBudgetMs = 100;
+// 시각을 노드마다 읽으면 그 자체가 비용이 되므로 일정 노드마다 한 번만 확인한다.
+const clockCheckInterval = 1_000;
+
 export class TimetableGenerator {
-  constructor(private readonly conflicts: TimetableConflictDetector) {}
+  constructor(
+    private readonly conflicts: TimetableConflictDetector,
+    private readonly now: () => number = () => performance.now(),
+  ) {}
 
   generate(input: GenerateTimetablesInput): TimetableGenerationResult {
     this.rejectUnschedulable(input.baskets);
@@ -102,12 +111,14 @@ export class TimetableGenerator {
     const found: Course[][] = [];
     // 고른 강좌와 그 강좌가 나온 바구니의 원래 위치. 응답은 사용자가 담은 바구니 순서로 돌려준다.
     const chosen: { position: number; course: Course }[] = [];
+    const startedAt = this.now();
     let visited = 0;
+    let stopped = false;
     let exhausted = true;
 
     // domains[position]이 null이면 그 바구니는 이미 정했다(강좌를 골랐거나 선택 바구니를 비웠다).
     const search = (domains: Domains, credits: number): void => {
-      if (found.length >= wanted || visited >= maxSearchNodes) {
+      if (found.length >= wanted || stopped) {
         exhausted = false;
         return;
       }
@@ -142,7 +153,13 @@ export class TimetableGenerator {
 
       for (const index of domains[position]!) {
         visited += 1;
-        if (visited >= maxSearchNodes) {
+        // 한 번 멈추면 바깥 단계의 남은 후보도 더 보지 않는다.
+        if (
+          stopped ||
+          visited >= maxSearchNodes ||
+          (visited % clockCheckInterval === 0 && this.now() - startedAt > searchBudgetMs)
+        ) {
+          stopped = true;
           exhausted = false;
           break;
         }
