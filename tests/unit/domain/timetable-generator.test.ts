@@ -141,6 +141,19 @@ describe("TimetableGenerator", () => {
     expect(namesOf(result.timetables[0]!)).toEqual(["자료구조"]);
   });
 
+  it("never counts a timetable with no course when every basket is optional", () => {
+    const result = generate([
+      basket("자료구조", [course("자료구조", 3, [meeting("MONDAY", 1, 3)])], false),
+      basket("교양", [course("교양", 2, [meeting("MONDAY", 2, 4)])], false),
+    ]);
+
+    // 두 강좌가 겹치므로 하나씩만 담은 시간표 2개가 나온다. 둘 다 비운 조합은 시간표가 아니다.
+    expect(result.count).toBe(2);
+    for (const timetable of result.timetables) {
+      expect(timetable.courses).toHaveLength(1);
+    }
+  });
+
   it("prefers filling an optional basket when it fits", () => {
     const result = generate([
       basket("자료구조", [course("자료구조", 3, [meeting("MONDAY", 1, 3)])]),
