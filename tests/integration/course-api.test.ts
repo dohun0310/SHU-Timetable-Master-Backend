@@ -99,7 +99,7 @@ const catalog = catalogSchema.parse({
   courses,
 });
 
-const app = createApp({ catalog, corsOrigin: "https://timetable.example.com" });
+const app = createApp({ catalog });
 
 describe("GET /api/courses", () => {
   it("returns a page of courses instead of the whole catalog", async () => {
@@ -227,7 +227,7 @@ describe("GET /api/health", () => {
       meta: { ...catalog.meta, courseCount: 0 },
       courses: [],
     });
-    const emptyApp = createApp({ catalog: emptyCatalog, corsOrigin: "*" });
+    const emptyApp = createApp({ catalog: emptyCatalog });
 
     const response = await request(emptyApp).get("/api/health").expect(503);
 
@@ -240,16 +240,5 @@ describe("removed full catalog endpoints", () => {
   it("no longer serves the whole catalog", async () => {
     await request(app).get("/api/catalog").expect(404);
     await request(app).get("/catalog.json").expect(404);
-  });
-});
-
-describe("CORS", () => {
-  it("allows the configured origin", async () => {
-    const response = await request(app)
-      .get("/api/courses")
-      .set("Origin", "https://timetable.example.com")
-      .expect(200);
-
-    expect(response.headers["access-control-allow-origin"]).toBe("https://timetable.example.com");
   });
 });
