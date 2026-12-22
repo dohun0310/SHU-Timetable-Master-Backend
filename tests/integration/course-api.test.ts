@@ -242,3 +242,25 @@ describe("removed full catalog endpoints", () => {
     await request(app).get("/catalog.json").expect(404);
   });
 });
+
+describe("cross-origin requests", () => {
+  // 브라우저는 백엔드를 직접 부르지 않는다. 프론트 서버만 부르므로 CORS 응답 헤더를 보내지 않는다.
+  it("does not allow another origin to read the API", async () => {
+    const response = await request(app)
+      .get("/api/courses")
+      .set("Origin", "https://other.example.com")
+      .expect(200);
+
+    expect(response.headers["access-control-allow-origin"]).toBeUndefined();
+  });
+
+  it("does not approve a preflight request", async () => {
+    const response = await request(app)
+      .options("/api/timetables/generate")
+      .set("Origin", "https://other.example.com")
+      .set("Access-Control-Request-Method", "POST");
+
+    expect(response.headers["access-control-allow-origin"]).toBeUndefined();
+    expect(response.headers["access-control-allow-methods"]).toBeUndefined();
+  });
+});
