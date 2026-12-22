@@ -145,6 +145,11 @@ is_running() {
   [ "$(docker inspect --format '{{.State.Running}}' "$1" 2>/dev/null || echo false)" = true ]
 }
 
+# 포트에서 HTTP 응답이 오는지 확인한다. 상태 코드는 따지지 않는다.
+port_answers() {
+  curl --silent --output /dev/null --max-time 5 "http://127.0.0.1:$1/"
+}
+
 # upstream 파일에 적힌 포트를 출력한다. 파일이 없으면 아무것도 출력하지 않는다.
 upstream_port() {
   if [ -r "$UPSTREAM_FILE" ]; then
@@ -158,6 +163,19 @@ active_port() {
   port="$(upstream_port)"
 
   if [ "$port" = "$HOST_PORT" ] || [ "$port" = "$ALT_PORT" ]; then
+    if [ "$port" = "$HOST_PORT" ]; then
+      other_port="$ALT_PORT"
+    else
+      other_port="$HOST_PORT"
+    fi
+
+    # 중단된 전환이 파일만 바꾸고 reload하지 못했으면 파일은 응답하지 않는 포트를 가리키고
+    # Nginx는 다른 포트로 요청을 보낸다. 이때는 응답하는 포트를 현재 포트로 보고 남겨 둔다.
+    if ! port_answers "$port" && port_answers "$other_port"; then
+      printf 'Warning: upstream port %s does not answer; keeping port %s\n' "$port" "$other_port" >&2
+      port="$other_port"
+    fi
+
     printf '%s' "$port"
     return 0
   fi
