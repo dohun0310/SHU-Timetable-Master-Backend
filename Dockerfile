@@ -29,6 +29,8 @@ COPY --from=builder --chown=node:node /app/dist ./dist
 COPY --chown=node:node generated/catalog.json ./generated/catalog.json
 USER node
 EXPOSE 3000
-HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
+# 시작 대기 시간 동안에는 1초마다 확인해 배포 스크립트가 healthy를 빨리 확인하게 한다.
+# --start-interval은 Docker Engine 25 이상에서 동작한다.
+HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --start-interval=1s --retries=3 \
   CMD ["node", "-e", "const p=process.env.PORT||3000;fetch('http://127.0.0.1:'+p+'/api/health').then(r=>{if(!r.ok)process.exit(1)}).catch(()=>process.exit(1))"]
 CMD ["node", "dist/server/main.js"]
