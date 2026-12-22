@@ -124,7 +124,9 @@ check_routes() {
 
 smoke_test() {
   docker rm -f "$CANDIDATE_NAME" >/dev/null 2>&1 || true
-  trap 'docker rm -f "$CANDIDATE_NAME" >/dev/null 2>&1 || true' EXIT HUP INT TERM
+  trap 'docker rm -f "$CANDIDATE_NAME" >/dev/null 2>&1 || true' EXIT
+  # 신호를 받으면 바로 종료한다. EXIT trap이 후보를 정리한다.
+  trap 'exit 1' HUP INT TERM
 
   run_container "$CANDIDATE_NAME" "$RELEASE_IMAGE" false no ""
 
