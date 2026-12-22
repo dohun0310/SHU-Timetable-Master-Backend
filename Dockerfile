@@ -12,16 +12,21 @@ COPY tsconfig.json tsconfig.build.json ./
 COPY src ./src
 RUN yarn build:offline
 
+FROM base AS production-dependencies
+COPY package.json yarn.lock .yarnrc.yml ./
+RUN yarn workspaces focus --production && yarn cache clean
+
 FROM base AS runtime
 ENV NODE_ENV=production \
     PORT=3000 \
     CATALOG_PATH=/app/generated/catalog.json \
     CORS_ORIGIN=*
-COPY package.json yarn.lock .yarnrc.yml ./
-RUN yarn workspaces focus --production && yarn cache clean
-COPY --from=builder /app/dist ./dist
-COPY generated/catalog.json ./generated/catalog.json
-RUN chown -R node:node /app
+# 파일을 복사할 때 소유자를 지정한다. 따로 chown -R을 실행하면 같은 파일이 레이어에 한 번 더 저장된다.
+RUN chown node:node /app
+COPY --chown=node:node package.json yarn.lock .yarnrc.yml ./
+COPY --from=production-dependencies --chown=node:node /app/node_modules ./node_modules
+COPY --from=builder --chown=node:node /app/dist ./dist
+COPY --chown=node:node generated/catalog.json ./generated/catalog.json
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=5s --retries=3 \
