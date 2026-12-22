@@ -110,6 +110,13 @@ pipeline {
                 environment name: 'ROLLBACK', value: 'false'
             }
             steps {
+                script {
+                    // 같은 커밋의 이미지가 이미 있으면 롤백 후보일 수 있으므로 정리 단계에서 지우지 않는다.
+                    env.IMAGE_EXISTED = sh(
+                        script: 'docker image inspect "${IMAGE_NAME}:${GIT_COMMIT}" >/dev/null 2>&1',
+                        returnStatus: true
+                    ) == 0 ? 'true' : 'false'
+                }
                 sh '''
                     set -eu
                     docker build --pull --tag "${IMAGE_NAME}:${GIT_COMMIT}" .
@@ -181,6 +188,12 @@ pipeline {
     post {
         always {
             sh 'docker rm -f "${CONTAINER_NAME}-candidate-${DOCKER_BUILD_TAG}" >/dev/null 2>&1 || true'
+            script {
+                // 배포하지 않는 브랜치에서 새로 만든 이미지는 스모크 테스트에만 쓰므로 지운다.
+                if (env.DEPLOY_TARGET == 'false' && env.IMAGE_EXISTED == 'false') {
+                    sh 'docker image rm "${IMAGE_NAME}:${GIT_COMMIT}" >/dev/null 2>&1 || true'
+                }
+            }
             script {
                 def icon = [
                     SUCCESS: '✅',
