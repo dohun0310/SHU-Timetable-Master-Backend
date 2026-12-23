@@ -145,16 +145,39 @@ is_running() {
   [ "$(docker inspect --format '{{.State.Running}}' "$1" 2>/dev/null || echo false)" = true ]
 }
 
+# 포트에서 HTTP 응답이 오는지 확인한다. 상태 코드는 따지지 않는다.
+port_answers() {
+  curl --silent --output /dev/null --max-time 5 "http://127.0.0.1:$1/"
+}
+
+# upstream 파일에 적힌 포트를 출력한다. 파일이 없으면 아무것도 출력하지 않는다.
+upstream_port() {
+  if [ -r "$UPSTREAM_FILE" ]; then
+    sed -n 's/.*127\.0\.0\.1:\([0-9]\{1,\}\).*/\1/p' "$UPSTREAM_FILE" | head -1
+  fi
+}
+
 # 실제 라우팅 대상인 upstream 파일을 우선해 현재 서비스 포트를 판별한다.
 # 중단된 배포로 양쪽 컨테이너가 모두 남아도 실행 상태만 보고 오판하지 않는다.
 active_port() {
-  if [ -r "$UPSTREAM_FILE" ]; then
-    port="$(sed -n 's/.*127\.0\.0\.1:\([0-9]\{1,\}\).*/\1/p' "$UPSTREAM_FILE" | head -1)"
+  port="$(upstream_port)"
 
-    if [ "$port" = "$HOST_PORT" ] || [ "$port" = "$ALT_PORT" ]; then
-      printf '%s' "$port"
-      return 0
+  if [ "$port" = "$HOST_PORT" ] || [ "$port" = "$ALT_PORT" ]; then
+    if [ "$port" = "$HOST_PORT" ]; then
+      other_port="$ALT_PORT"
+    else
+      other_port="$HOST_PORT"
     fi
+
+    # 중단된 전환이 파일만 바꾸고 reload하지 못했으면 파일은 응답하지 않는 포트를 가리키고
+    # Nginx는 다른 포트로 요청을 보낸다. 이때는 응답하는 포트를 현재 포트로 보고 남겨 둔다.
+    if ! port_answers "$port" && port_answers "$other_port"; then
+      printf 'Warning: upstream port %s does not answer; keeping port %s\n' "$port" "$other_port" >&2
+      port="$other_port"
+    fi
+
+    printf '%s' "$port"
+    return 0
   fi
 
   if is_running "$(container_for_port "$HOST_PORT")"; then
@@ -195,13 +218,30 @@ promote_network_alias() {
   docker network connect --alias "$NETWORK_ALIAS" "$DOCKER_NETWORK" "$container"
 }
 
+# 중단된 배포의 후보를 정리한다.
+# 전환을 시도한 뒤라면 upstream 파일을 다시 읽는다. 파일이 이미 후보를 가리키면
+# Nginx도 후보로 요청을 보내고 있으므로 후보를 지우지 않는다.
+remove_target_container() {
+  if [ -z "${target_container:-}" ]; then
+    return 0
+  fi
+
+  if [ "${switch_attempted:-false}" = true ] \
+    && [ "$(upstream_port)" = "${target_port:-}" ]; then
+    printf 'Upstream already points to port %s; keeping %s\n' "$target_port" "$target_container" >&2
+    return 0
+  fi
+
+  printf 'Deployment aborted; removing candidate: %s\n' "$target_container" >&2
+  docker rm -f "$target_container" >/dev/null 2>&1 || true
+}
+
 handle_deploy_exit() {
   deploy_exit_status="$?"
   trap - EXIT HUP INT TERM
 
-  if [ "${deployment_complete:-false}" != true ] && [ -n "${target_container:-}" ]; then
-    printf 'Deployment aborted; removing candidate: %s\n' "$target_container" >&2
-    docker rm -f "$target_container" >/dev/null 2>&1 || true
+  if [ "${deployment_complete:-false}" != true ]; then
+    remove_target_container
   fi
 
   exit "$deploy_exit_status"
@@ -211,15 +251,14 @@ handle_deploy_signal() {
   printf 'Deployment interrupted\n' >&2
   trap - EXIT HUP INT TERM
 
-  if [ -n "${target_container:-}" ]; then
-    docker rm -f "$target_container" >/dev/null 2>&1 || true
-  fi
+  remove_target_container
 
   exit 1
 }
 
 deploy() {
   deployment_complete=false
+  switch_attempted=false
   target_container=""
 
   trap handle_deploy_exit EXIT
@@ -252,6 +291,10 @@ deploy() {
     printf 'Candidate network alias promotion failed: %s\n' "$target_container" >&2
     return 1
   fi
+
+  # 래퍼가 중단되거나 실패해도 upstream 파일이 바뀌었을 수 있다.
+  # 이 시점부터 종료 처리기는 파일을 다시 읽고 후보를 지울지 정한다.
+  switch_attempted=true
 
   if ! switch_upstream "$target_port"; then
     printf 'Upstream switch failed; keeping current container\n' >&2
