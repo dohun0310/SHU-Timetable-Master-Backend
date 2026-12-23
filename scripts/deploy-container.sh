@@ -109,8 +109,9 @@ run_container() {
   "$@" >/dev/null
 }
 
+# 실패 원인을 볼 수 있을 만큼만 남긴다. 로그 전체는 Jenkins가 마스킹하지 않는 값까지 남길 수 있다.
 show_logs() {
-  docker logs "$1" 2>&1 || true
+  docker logs --tail 100 "$1" 2>&1 || true
 }
 
 # 컨테이너 안에서 경로를 요청하고, 응답이 2xx가 아니거나 10초 안에 오지 않으면 실패한다.
