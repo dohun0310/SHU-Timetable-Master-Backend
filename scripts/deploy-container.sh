@@ -41,6 +41,14 @@ if [ -n "${APP_ENV_FILE:-}" ] && [ ! -r "$APP_ENV_FILE" ]; then
   exit 1
 fi
 
+# 전환 래퍼는 호스트에 미리 만들어 둔 upstream 파일만 바꾼다.
+# 후보를 띄우고 검사하기 전에 파일이 있는지 먼저 확인한다.
+if [ "${1:-}" = deploy ] && [ ! -f "$UPSTREAM_FILE" ]; then
+  printf 'Upstream file not found: %s\n' "$UPSTREAM_FILE" >&2
+  printf 'Create it on the host before the first deployment\n' >&2
+  exit 1
+fi
+
 wait_for_health() {
   container="$1"
   attempt=1
@@ -124,7 +132,9 @@ check_routes() {
 
 smoke_test() {
   docker rm -f "$CANDIDATE_NAME" >/dev/null 2>&1 || true
-  trap 'docker rm -f "$CANDIDATE_NAME" >/dev/null 2>&1 || true' EXIT HUP INT TERM
+  trap 'docker rm -f "$CANDIDATE_NAME" >/dev/null 2>&1 || true' EXIT
+  # 신호를 받으면 바로 종료한다. EXIT trap이 후보를 정리한다.
+  trap 'exit 1' HUP INT TERM
 
   run_container "$CANDIDATE_NAME" "$RELEASE_IMAGE" false no ""
 
