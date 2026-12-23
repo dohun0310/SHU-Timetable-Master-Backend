@@ -4,6 +4,8 @@ pipeline {
     options {
         skipDefaultCheckout(true)
         disableConcurrentBuilds()
+        // 멈춘 빌드가 배포 lock을 계속 잡고 있지 않도록 전체 실행 시간을 제한한다.
+        timeout(time: 60, unit: 'MINUTES')
     }
 
     parameters {
