@@ -8,7 +8,22 @@ const timeSchema = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/, "시각은 HH:M
 const basketSchema = z.object({
   label: z.string().trim().min(1),
   required: z.boolean().default(true),
-  courseIds: z.array(z.string().min(1)).min(1).max(100),
+  // 같은 강좌를 한 바구니에 두 번 담으면 같은 시간표가 중복으로 나온다.
+  courseIds: z
+    .array(z.string().min(1))
+    .min(1)
+    .max(100)
+    .superRefine((courseIds, context) => {
+      for (const [index, courseId] of courseIds.entries()) {
+        if (courseIds.indexOf(courseId) !== index) {
+          context.addIssue({
+            code: "custom",
+            message: `같은 강좌를 한 바구니에 두 번 담을 수 없습니다: ${courseId}`,
+            path: [index],
+          });
+        }
+      }
+    }),
 });
 
 export const generateTimetablesSchema = z.object({

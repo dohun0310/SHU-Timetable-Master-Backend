@@ -8,7 +8,7 @@ async function main(): Promise<void> {
   const config = loadServerConfigFromDotenv();
   const catalogPath = resolve(config.catalogPath);
   const catalog = await loadCourseCatalog(catalogPath);
-  const app = createApp({ catalog, corsOrigin: config.corsOrigin });
+  const app = createApp({ catalog });
   app.listen(config.port, () => {
     console.log(
       `강좌 API 서버 시작: http://localhost:${config.port} (${catalog.meta.courseCount}개)`,

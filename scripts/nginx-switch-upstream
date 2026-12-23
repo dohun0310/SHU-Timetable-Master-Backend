@@ -10,6 +10,9 @@
 set -eu
 
 UPSTREAM_DIR="${UPSTREAM_DIR:-/etc/nginx/upstream}"
+# 백업과 임시 파일은 Nginx가 include하는 디렉터리 밖에 둔다.
+# upstream 디렉터리와 같은 파일 시스템에 있어야 mv로 파일을 한 번에 바꿀 수 있다.
+STATE_DIR="${STATE_DIR:-${UPSTREAM_DIR%/}.state}"
 NGINX_BIN="${NGINX_BIN:-nginx}"
 
 usage() {
@@ -61,13 +64,35 @@ if [ ! -f "$target" ]; then
 fi
 
 upstream_name="$(printf '%s' "$service" | tr '-' '_')"
-backup="${target}.bak"
+backup="${STATE_DIR}/${service}.conf.bak"
+next="${STATE_DIR}/${service}.conf.next"
 
-cp "$target" "$backup"
+mkdir -p "$STATE_DIR"
+
+# 여러 서비스가 같은 Nginx를 쓰므로 호스트 전체에서 한 번에 하나의 전환만 진행한다.
+# 서비스별 Jenkins lock으로는 다른 서비스의 전환과 겹치는 것을 막을 수 없다.
+exec 9>"${STATE_DIR}/lock"
+
+if ! flock -w 60 9; then
+  printf 'Timed out waiting for another upstream switch\n' >&2
+  exit 1
+fi
+
+# 여기부터는 중단 신호를 무시한다. Jenkins가 빌드를 중단하면 sudo가 이 스크립트에도
+# TERM을 전달한다. 전환을 끝내거나 원래 상태로 되돌린 뒤에 종료해야 upstream 파일과
+# Nginx가 읽은 설정이 어긋나지 않는다.
+trap '' HUP INT TERM
+
+# 이전 버전은 백업을 include 디렉터리에 만들었다. 중단된 전환이 남긴 백업이 있으면
+# include 패턴이 *일 때 같은 upstream이 두 번 정의되어 설정 검사가 실패한다.
+rm -f "${target}.bak"
+
+cp -p "$target" "$backup"
+cp -p "$target" "$next"
 
 restore() {
   if [ -f "$backup" ]; then
-    mv "$backup" "$target"
+    mv -f "$backup" "$target"
   fi
 }
 
@@ -76,7 +101,9 @@ cleanup_failed() {
   "$NGINX_BIN" -t >/dev/null 2>&1 || true
 }
 
-printf 'upstream %s { server 127.0.0.1:%s; }\n' "$upstream_name" "$port" > "$target"
+# 새 내용을 임시 파일에 다 쓴 뒤 mv로 바꾼다. Nginx가 반쯤 쓰인 파일을 읽지 않는다.
+printf 'upstream %s { server 127.0.0.1:%s; }\n' "$upstream_name" "$port" > "$next"
+mv -f "$next" "$target"
 
 if ! "$NGINX_BIN" -t; then
   printf 'Configuration test failed; restoring previous upstream\n' >&2

@@ -141,6 +141,19 @@ describe("TimetableGenerator", () => {
     expect(namesOf(result.timetables[0]!)).toEqual(["자료구조"]);
   });
 
+  it("never counts a timetable with no course when every basket is optional", () => {
+    const result = generate([
+      basket("자료구조", [course("자료구조", 3, [meeting("MONDAY", 1, 3)])], false),
+      basket("교양", [course("교양", 2, [meeting("MONDAY", 2, 4)])], false),
+    ]);
+
+    // 두 강좌가 겹치므로 하나씩만 담은 시간표 2개가 나온다. 둘 다 비운 조합은 시간표가 아니다.
+    expect(result.count).toBe(2);
+    for (const timetable of result.timetables) {
+      expect(timetable.courses).toHaveLength(1);
+    }
+  });
+
   it("prefers filling an optional basket when it fits", () => {
     const result = generate([
       basket("자료구조", [course("자료구조", 3, [meeting("MONDAY", 1, 3)])]),
@@ -364,6 +377,55 @@ describe("TimetableGenerator", () => {
     }
   });
 
+  // 바구니 count개 × 분반 sections개. 바구니마다 교시가 달라 서로 겹치지 않는다. 다만 첫 바구니의
+  // 마지막 분반을 뺀 나머지는 마지막 바구니의 교시에도 평일 내내 수업이 있어, 마지막 바구니의
+  // 모든 분반과 겹친다. 첫 바구니에서 고를 수 있는 분반은 마지막 분반 하나뿐이다.
+  const trapBaskets = (count: number, sections: number) => {
+    const days: Weekday[] = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"];
+    return Array.from({ length: count }, (_, basketIndex) =>
+      basket(
+        `과목${basketIndex}`,
+        Array.from({ length: sections }, (_, section) => {
+          const own = meeting(days[section % 5]!, basketIndex + 1, basketIndex + 1);
+          const trapped = basketIndex === 0 && section < sections - 1;
+          return course(
+            `과목${basketIndex}`,
+            3,
+            trapped ? [own, ...days.map((day) => meeting(day, count, count))] : [own],
+          );
+        }),
+      ),
+    );
+  };
+
+  it("finds timetables when an early pick clashes with every section of the last basket", () => {
+    // 분반 수가 모두 같아 분반 수로 정렬해도 순서가 바뀌지 않는다. 고정된 순서로 탐색하면
+    // 첫 바구니의 앞 분반마다 중간 조합 8^5개를 다 만들고서야 실패를 알게 되어 탐색 상한에 걸린다.
+    const baskets = trapBaskets(7, 8);
+    const allowed = baskets[0]!.courses.at(-1)!;
+
+    for (const ordered of [baskets, baskets.toReversed()]) {
+      const result = generate(ordered);
+
+      expect(result.count).toBe(20);
+      expect(result.truncated).toBe(true);
+      for (const timetable of result.timetables) {
+        expect(timetable.courses).toContain(allowed);
+        expect(timetable.courses.map((picked) => picked.name)).toEqual(
+          ordered.map((picked) => picked.label),
+        );
+      }
+    }
+  });
+
+  it("finds timetables for the largest request in the same trap", () => {
+    // 요청 스키마의 상한인 바구니 20개 × 분반 100개.
+    const result = generate(trapBaskets(20, 100));
+
+    expect(result.count).toBe(20);
+    expect(result.truncated).toBe(true);
+  });
+
   it("lists the courses of a timetable in the order the baskets were added", () => {
     // 탐색은 분반이 적은 바구니부터 하지만, 응답은 사용자가 담은 순서를 따른다.
     const many = basket(
@@ -383,6 +445,39 @@ describe("TimetableGenerator", () => {
         ["자료구조", "교양", "운영체제"].filter((name) => names.includes(name)),
       );
     }
+  });
+
+  it("stops the search once it runs past its time budget", () => {
+    // 마지막 두 바구니의 분반이 모두 서로 겹쳐 가능한 시간표가 없다. 앞쪽 바구니를 다 고른 뒤에야
+    // 드러나므로 탐색은 노드 상한까지 간다. 읽을 때마다 60ms씩 흐르는 시계를 주면 두 번째 확인에서
+    // 예산 100ms를 넘으므로, 노드 상한보다 훨씬 먼저 잘렸다고 알려야 한다.
+    const days: Weekday[] = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"];
+    const baskets = Array.from({ length: 8 }, (_, basketIndex) =>
+      basket(
+        `과목${basketIndex}`,
+        Array.from({ length: 6 }, (_, section) => {
+          const own = meeting(days[section % 5]!, basketIndex + 1, basketIndex + 1);
+          return course(
+            `과목${basketIndex}`,
+            3,
+            basketIndex === 6 ? [own, ...days.map((day) => meeting(day, 8, 8))] : [own],
+          );
+        }),
+      ),
+    );
+
+    let reads = 0;
+    const clocked = new TimetableGenerator(new TimetableConflictDetector(), () => {
+      reads += 1;
+      return reads * 60;
+    });
+
+    const result = clocked.generate({ baskets, limit: 20 });
+
+    expect(result).toMatchObject({ count: 0, truncated: true });
+    // 시작할 때 한 번, 1,000노드와 2,000노드에서 한 번씩 읽고 멈춘다. 예산을 보지 않으면
+    // 노드 상한 20만 개까지 200번 가까이 읽게 된다.
+    expect(reads).toBe(3);
   });
 
   it("refuses a course whose schedule could not be fully parsed", () => {

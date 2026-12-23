@@ -14,6 +14,35 @@ afterAll(async () => {
 });
 
 describe("PlaywrightSapCollectionPage", () => {
+  it("checks the same visible SAP tab it clicked", async () => {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(3000);
+    await page.setContent(`
+      <div ct="TSITM_standards" style="visibility:hidden">숨김</div>
+      <div ct="TSITM_standards">기초교양</div>
+      <div ct="TSITM_standards">
+        <button class="lsTbsv5-ItemTitle" onclick="this.parentElement.setAttribute('selected', '')">핵심교양</button>
+      </div>
+    `);
+    await new PlaywrightSapCollectionPage(page).selectTab(1);
+    expect(await page.locator("[selected]").innerText()).toBe("핵심교양");
+    await page.close();
+  }, 10000);
+
+  it("retries a SAP tab when the first click is ignored", async () => {
+    const page = await browser.newPage();
+    page.setDefaultTimeout(3000);
+    await page.setContent(`
+      <div ct="TSITM_standards">기초교양</div>
+      <div ct="TSITM_standards">
+        <button class="lsTbsv5-ItemTitle" onclick="if (this.disabledOnce) this.parentElement.setAttribute('selected', ''); this.disabledOnce = true">핵심교양</button>
+      </div>
+    `);
+    await new PlaywrightSapCollectionPage(page).selectTab(1);
+    expect(await page.locator("[selected]").innerText()).toBe("핵심교양");
+    await page.close();
+  }, 30000);
+
   it("reads filter options and SAP table rows", async () => {
     const page = await browser.newPage();
     await page.route("**/sap/bc/webdynpro/**", async (route) => {

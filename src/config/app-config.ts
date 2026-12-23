@@ -12,7 +12,6 @@ export interface AppConfig {
   port: number;
   playwrightHeadless: boolean;
   catalogPath: string;
-  corsOrigin: string;
   sapConcurrency: number;
 }
 
@@ -60,14 +59,12 @@ function parseRequiredSecret(value: string | undefined, name: string): string {
 export interface ServerConfig {
   port: number;
   catalogPath: string;
-  corsOrigin: string;
 }
 
 export function loadServerConfig(environment: NodeJS.ProcessEnv = process.env): ServerConfig {
   return {
     port: parsePort(environment.PORT),
     catalogPath: environment.CATALOG_PATH ?? "generated/catalog.json",
-    corsOrigin: environment.CORS_ORIGIN ?? "*",
   };
 }
 
@@ -84,7 +81,6 @@ export function loadAppConfig(environment: NodeJS.ProcessEnv = process.env): App
     playwrightHeadless: environment.PLAYWRIGHT_HEADLESS !== "false",
     sapConcurrency: parseSapConcurrency(environment.SAP_CONCURRENCY),
     catalogPath: environment.CATALOG_PATH ?? "generated/catalog.json",
-    corsOrigin: environment.CORS_ORIGIN ?? "*",
   };
 }
 

@@ -22,7 +22,6 @@ describe("loadAppConfig", () => {
       port: 4000,
       playwrightHeadless: true,
       catalogPath: "generated/catalog.json",
-      corsOrigin: "*",
       sapConcurrency: 4,
     });
   });
