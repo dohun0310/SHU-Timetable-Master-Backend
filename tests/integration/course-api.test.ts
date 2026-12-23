@@ -99,7 +99,7 @@ const catalog = catalogSchema.parse({
   courses,
 });
 
-const app = createApp({ catalog, corsOrigin: "https://timetable.example.com" });
+const app = createApp({ catalog });
 
 describe("GET /api/courses", () => {
   it("returns a page of courses instead of the whole catalog", async () => {
@@ -227,7 +227,7 @@ describe("GET /api/health", () => {
       meta: { ...catalog.meta, courseCount: 0 },
       courses: [],
     });
-    const emptyApp = createApp({ catalog: emptyCatalog, corsOrigin: "*" });
+    const emptyApp = createApp({ catalog: emptyCatalog });
 
     const response = await request(emptyApp).get("/api/health").expect(503);
 
@@ -243,13 +243,24 @@ describe("removed full catalog endpoints", () => {
   });
 });
 
-describe("CORS", () => {
-  it("allows the configured origin", async () => {
+describe("cross-origin requests", () => {
+  // 브라우저는 백엔드를 직접 부르지 않는다. 프론트 서버만 부르므로 CORS 응답 헤더를 보내지 않는다.
+  it("does not allow another origin to read the API", async () => {
     const response = await request(app)
       .get("/api/courses")
-      .set("Origin", "https://timetable.example.com")
+      .set("Origin", "https://other.example.com")
       .expect(200);
 
-    expect(response.headers["access-control-allow-origin"]).toBe("https://timetable.example.com");
+    expect(response.headers["access-control-allow-origin"]).toBeUndefined();
+  });
+
+  it("does not approve a preflight request", async () => {
+    const response = await request(app)
+      .options("/api/timetables/generate")
+      .set("Origin", "https://other.example.com")
+      .set("Access-Control-Request-Method", "POST");
+
+    expect(response.headers["access-control-allow-origin"]).toBeUndefined();
+    expect(response.headers["access-control-allow-methods"]).toBeUndefined();
   });
 });

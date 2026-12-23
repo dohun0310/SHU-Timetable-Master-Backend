@@ -80,7 +80,7 @@ const catalog = catalogSchema.parse({
   courses,
 });
 
-const app = createApp({ catalog, corsOrigin: "*" });
+const app = createApp({ catalog });
 const generate = (body: object) => request(app).post("/api/timetables/generate").send(body);
 
 describe("POST /api/timetables/generate", () => {
