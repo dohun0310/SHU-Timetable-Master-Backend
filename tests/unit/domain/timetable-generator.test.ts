@@ -364,6 +364,55 @@ describe("TimetableGenerator", () => {
     }
   });
 
+  // 바구니 count개 × 분반 sections개. 바구니마다 교시가 달라 서로 겹치지 않는다. 다만 첫 바구니의
+  // 마지막 분반을 뺀 나머지는 마지막 바구니의 교시에도 평일 내내 수업이 있어, 마지막 바구니의
+  // 모든 분반과 겹친다. 첫 바구니에서 고를 수 있는 분반은 마지막 분반 하나뿐이다.
+  const trapBaskets = (count: number, sections: number) => {
+    const days: Weekday[] = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"];
+    return Array.from({ length: count }, (_, basketIndex) =>
+      basket(
+        `과목${basketIndex}`,
+        Array.from({ length: sections }, (_, section) => {
+          const own = meeting(days[section % 5]!, basketIndex + 1, basketIndex + 1);
+          const trapped = basketIndex === 0 && section < sections - 1;
+          return course(
+            `과목${basketIndex}`,
+            3,
+            trapped ? [own, ...days.map((day) => meeting(day, count, count))] : [own],
+          );
+        }),
+      ),
+    );
+  };
+
+  it("finds timetables when an early pick clashes with every section of the last basket", () => {
+    // 분반 수가 모두 같아 분반 수로 정렬해도 순서가 바뀌지 않는다. 고정된 순서로 탐색하면
+    // 첫 바구니의 앞 분반마다 중간 조합 8^5개를 다 만들고서야 실패를 알게 되어 탐색 상한에 걸린다.
+    const baskets = trapBaskets(7, 8);
+    const allowed = baskets[0]!.courses.at(-1)!;
+
+    for (const ordered of [baskets, baskets.toReversed()]) {
+      const result = generate(ordered);
+
+      expect(result.count).toBe(20);
+      expect(result.truncated).toBe(true);
+      for (const timetable of result.timetables) {
+        expect(timetable.courses).toContain(allowed);
+        expect(timetable.courses.map((picked) => picked.name)).toEqual(
+          ordered.map((picked) => picked.label),
+        );
+      }
+    }
+  });
+
+  it("finds timetables for the largest request in the same trap", () => {
+    // 요청 스키마의 상한인 바구니 20개 × 분반 100개.
+    const result = generate(trapBaskets(20, 100));
+
+    expect(result.count).toBe(20);
+    expect(result.truncated).toBe(true);
+  });
+
   it("lists the courses of a timetable in the order the baskets were added", () => {
     // 탐색은 분반이 적은 바구니부터 하지만, 응답은 사용자가 담은 순서를 따른다.
     const many = basket(
