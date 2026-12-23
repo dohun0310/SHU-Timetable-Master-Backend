@@ -1,4 +1,4 @@
-import type { Page } from "playwright";
+import { errors, type Page } from "playwright";
 
 import type { SapCollectionPage, SapFilterOption } from "./sap-collection-page.js";
 
@@ -20,22 +20,37 @@ export class PlaywrightSapCollectionPage implements SapCollectionPage {
   }
 
   async selectTab(index: number): Promise<void> {
-    await this.waitForSapIdle();
-    await this.page.keyboard.press("Escape");
-    await this.page.locator("#urPopupWindowBlockLayer").evaluateAll((elements) => {
-      for (const element of elements) element.remove();
-    });
     const tab = this.page.locator('[ct="TSITM_standards"]:visible').nth(index);
-    const possibleResponse = this.waitForSapResponse(1_500).catch(() => null);
-    await tab.locator(".lsTbsv5-ItemTitle").evaluate((element) => (element as HTMLElement).click());
-    await this.page.waitForFunction((tabIndex) => {
-      const visibleTabs = [
-        ...document.querySelectorAll<HTMLElement>('[ct="TSITM_standards"]'),
-      ].filter((element) => element.offsetParent !== null);
-      return visibleTabs[tabIndex]?.hasAttribute("selected") ?? false;
-    }, index);
-    if (await possibleResponse) await this.waitForSapIdle();
-    else await this.page.waitForTimeout(1_000);
+    const selected = tab.and(this.page.locator("[selected]"));
+    const attempts = 3;
+    for (let attempt = 1; attempt <= attempts; attempt += 1) {
+      await this.waitForSapIdle();
+      await this.page.keyboard.press("Escape");
+      await this.page.locator("#urPopupWindowBlockLayer").evaluateAll((elements) => {
+        for (const element of elements) element.remove();
+      });
+      if (await selected.isVisible()) return;
+
+      const response = this.waitForSapResponse(1_500).catch(() => null);
+      await tab
+        .locator(".lsTbsv5-ItemTitle")
+        .evaluate((element) => (element as HTMLElement).click());
+      try {
+        await selected.waitFor({ state: "visible", timeout: 10_000 });
+      } catch (error) {
+        if (!(error instanceof errors.TimeoutError)) throw error;
+        if (attempt === attempts) {
+          throw new Error(`SAP 탭(index=${index})을 ${attempts}회 시도해도 선택하지 못했습니다.`, {
+            cause: error,
+          });
+        }
+        continue;
+      }
+      await response;
+      await this.waitForSapIdle();
+      if (await selected.isVisible()) return;
+    }
+    throw new Error(`SAP 탭(index=${index})의 선택 상태가 유지되지 않았습니다.`);
   }
 
   async listFilterOptions(filterIndex: number): Promise<SapFilterOption[]> {
