@@ -434,6 +434,39 @@ describe("TimetableGenerator", () => {
     }
   });
 
+  it("stops the search once it runs past its time budget", () => {
+    // 마지막 두 바구니의 분반이 모두 서로 겹쳐 가능한 시간표가 없다. 앞쪽 바구니를 다 고른 뒤에야
+    // 드러나므로 탐색은 노드 상한까지 간다. 읽을 때마다 60ms씩 흐르는 시계를 주면 두 번째 확인에서
+    // 예산 100ms를 넘으므로, 노드 상한보다 훨씬 먼저 잘렸다고 알려야 한다.
+    const days: Weekday[] = ["MONDAY", "TUESDAY", "WEDNESDAY", "THURSDAY", "FRIDAY"];
+    const baskets = Array.from({ length: 8 }, (_, basketIndex) =>
+      basket(
+        `과목${basketIndex}`,
+        Array.from({ length: 6 }, (_, section) => {
+          const own = meeting(days[section % 5]!, basketIndex + 1, basketIndex + 1);
+          return course(
+            `과목${basketIndex}`,
+            3,
+            basketIndex === 6 ? [own, ...days.map((day) => meeting(day, 8, 8))] : [own],
+          );
+        }),
+      ),
+    );
+
+    let reads = 0;
+    const clocked = new TimetableGenerator(new TimetableConflictDetector(), () => {
+      reads += 1;
+      return reads * 60;
+    });
+
+    const result = clocked.generate({ baskets, limit: 20 });
+
+    expect(result).toMatchObject({ count: 0, truncated: true });
+    // 시작할 때 한 번, 1,000노드와 2,000노드에서 한 번씩 읽고 멈춘다. 예산을 보지 않으면
+    // 노드 상한 20만 개까지 200번 가까이 읽게 된다.
+    expect(reads).toBe(3);
+  });
+
   it("refuses a course whose schedule could not be fully parsed", () => {
     expect(() => generate([basket("드론", [unschedulable("드론프로젝트실습")])])).toThrow(
       UnschedulableCourseError,
