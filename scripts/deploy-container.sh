@@ -24,6 +24,8 @@ NGINX_CHECK_URL="${NGINX_CHECK_URL:-}"
 NGINX_ADDRESS="${NGINX_ADDRESS:-127.0.0.1}"
 # 이전 컨테이너에 SIGTERM을 보낸 뒤 종료를 기다릴 시간(초)
 STOP_TIMEOUT="${STOP_TIMEOUT:-10}"
+# 이 서비스의 이미지 중 최근에 만든 것부터 이 개수만큼 호스트에 남긴다(롤백 후보).
+KEEP_IMAGES="${KEEP_IMAGES:-5}"
 # 같은 사용자 정의 네트워크에 속한 컨테이너는 이름으로 서로를 찾을 수 있다.
 DOCKER_NETWORK="${DOCKER_NETWORK:-}"
 
@@ -258,6 +260,35 @@ promote_network_alias() {
   docker network connect --alias "$NETWORK_ALIAS" "$DOCKER_NETWORK" "$container"
 }
 
+# 같은 이름의 이미지 중 최근에 만든 KEEP_IMAGES개만 남기고 지운다.
+# 배포한 이미지와 실행 중인 컨테이너가 쓰는 이미지는 개수와 관계없이 남긴다.
+# 컨테이너가 쓰는 이미지는 docker image rm이 거부하므로 -f를 쓰지 않는다.
+prune_images() {
+  repository="${RELEASE_IMAGE%:*}"
+  running_images="$(docker ps --format '{{.Image}}')"
+  count=0
+
+  docker image ls --format '{{.Repository}}:{{.Tag}}' "$repository" \
+    | grep -v ':<none>$' \
+    | while IFS= read -r image; do
+        printf '%s %s\n' "$(docker image inspect --format '{{.Created}}' "$image")" "$image"
+      done \
+    | sort -r \
+    | while read -r _ image; do
+        count=$((count + 1))
+
+        if [ "$count" -le "$KEEP_IMAGES" ] \
+          || [ "$image" = "$RELEASE_IMAGE" ] \
+          || printf '%s\n' "$running_images" | grep -Fqx "$image"; then
+          continue
+        fi
+
+        printf 'Removing old image: %s\n' "$image"
+        docker image rm "$image" >/dev/null 2>&1 \
+          || printf 'Warning: failed to remove old image: %s\n' "$image" >&2
+      done
+}
+
 # 중단된 배포의 후보를 정리한다.
 # 전환을 시도한 뒤라면 upstream 파일을 다시 읽는다. 파일이 이미 후보를 가리키면
 # Nginx도 후보로 요청을 보내고 있으므로 후보를 지우지 않는다.
@@ -373,6 +404,8 @@ deploy() {
         || printf 'Warning: failed to remove previous container: %s\n' "$previous_container" >&2
     fi
   fi
+
+  prune_images
 
   printf 'Deployment completed: %s (port %s)\n' "$RELEASE_IMAGE" "$target_port"
 }
