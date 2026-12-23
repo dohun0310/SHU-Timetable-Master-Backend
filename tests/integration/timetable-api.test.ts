@@ -61,6 +61,8 @@ const courses = [
   course("algo-002", "알고리즘", 3, [meeting("TUESDAY", 1, 3)]),
   course("liberal-001", "교양", 2, [meeting("FRIDAY", 1, 2)]),
   course("chapel-001", "채플", 1, []),
+  // ds-001과 과목 코드가 같은 다른 분반
+  course("ds-101", "자료구조", 3, [meeting("WEDNESDAY", 1, 3)], { courseCode: "DS-001" }),
   course("drone-001", "드론실습", 3, [], {
     schedule: { raw: "금 8", parseStatus: "PARTIALLY_PARSED", meetings: [] },
   }),
@@ -219,5 +221,51 @@ describe("POST /api/timetables/generate", () => {
     }).expect(200);
 
     expect(response.headers["cache-control"]).toBe("no-store");
+  });
+
+  it("does not offer an empty timetable when every basket is optional", async () => {
+    // 두 강좌가 모두 금요일에만 있거나 겹치므로 어느 것도 고를 수 없다.
+    const response = await generate({
+      baskets: [
+        { label: "교양", required: false, courseIds: ["liberal-001"] },
+        { label: "알고리즘", required: false, courseIds: ["algo-001"] },
+      ],
+      constraints: { freeDays: ["FRIDAY", "MONDAY"] },
+    }).expect(200);
+
+    expect(response.body).toMatchObject({ count: 0, truncated: false, timetables: [] });
+  });
+
+  it("rejects the same course id twice in one basket", async () => {
+    const response = await generate({
+      baskets: [{ label: "자료구조", courseIds: ["ds-001", "ds-002", "ds-001"] }],
+    }).expect(400);
+
+    expect(response.body.error.details).toEqual([
+      {
+        field: "baskets.0.courseIds.2",
+        message: "같은 강좌를 한 바구니에 두 번 담을 수 없습니다: ds-001",
+      },
+    ]);
+  });
+
+  it("rejects sections of the same course spread over two baskets", async () => {
+    const response = await generate({
+      baskets: [
+        { label: "자료구조", courseIds: ["ds-001"] },
+        { label: "알고리즘", courseIds: ["algo-002"] },
+        { label: "자료구조 다른 분반", courseIds: ["chapel-001", "ds-101"] },
+      ],
+    }).expect(400);
+
+    expect(response.body.error).toEqual({
+      message: "잘못된 시간표 생성 요청입니다.",
+      details: [
+        {
+          field: "baskets.2.courseIds.1",
+          message: "같은 과목(DS-001)이 다른 바구니(자료구조)에도 있습니다.",
+        },
+      ],
+    });
   });
 });
