@@ -59,8 +59,15 @@ function resolveBaskets(
     return { label: basket.label, required: basket.required, courses };
   });
 
+  // 프론트가 어느 강좌가 사라졌는지 짚어 줄 수 있도록 ID 목록을 details에도 담는다.
+  // 시간을 모르는 강좌를 거부할 때와 같은 { id } 모양이다. 이름은 카탈로그에 없으므로 담지 못한다.
   if (missing.length > 0) {
-    throw new HttpError(400, `강좌를 찾을 수 없습니다: ${missing.join(", ")}`);
+    const unknown = [...new Set(missing)];
+    throw new HttpError(
+      400,
+      `강좌를 찾을 수 없습니다: ${unknown.join(", ")}`,
+      unknown.map((id) => ({ id })),
+    );
   }
 
   return baskets;
