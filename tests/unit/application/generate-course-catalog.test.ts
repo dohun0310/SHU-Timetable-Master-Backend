@@ -15,6 +15,7 @@ const rawCourse = (overrides: Partial<RawCourse> = {}): RawCourse => ({
   majorNames: ["소프트웨어학과"],
   classTime: "월 1교시 09:00-09:50 (은혜관-2220-강의실)월 2교시 10:00-10:50 (은혜관-2220-강의실)",
   requirement: "전필",
+  qualification: "",
   courseName: "소프트웨어개론",
   departmentName: "소프트웨어학과",
   capacity: 30,

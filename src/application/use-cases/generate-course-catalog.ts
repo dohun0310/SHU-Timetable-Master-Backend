@@ -51,6 +51,14 @@ function createFilters(values: Array<{ id: string; label: string }>): CatalogFil
   return [...counts.values()].sort((left, right) => left.label.localeCompare(right.label, "ko"));
 }
 
+// SAP은 원격수업을 강의유형이 아니라 수강자격에 적는다. 학부는 "원격수업", "비동시적원격수업",
+// "동시적원격수업"으로, 대학원은 "온라인 과목"으로 적는다.
+const remoteMarkers = ["원격수업", "온라인 과목"];
+
+function isRemote(raw: RawCourse): boolean {
+  return remoteMarkers.some((marker) => raw.qualification.includes(marker));
+}
+
 // 강의실이 둘이면 같은 요일에 meeting이 둘 생긴다. 요일 필터는 강좌 수를 세야 하므로 요일별로 한 번만 센다.
 function distinctDays(course: Course): Array<{ id: string; label: string }> {
   const days = new Map<string, { id: string; label: string }>();
@@ -95,6 +103,7 @@ export class GenerateCourseCatalog {
         professors: raw.professors,
         credits: raw.credits,
         hours: raw.hours,
+        remote: isRemote(raw),
         schedule: this.dependencies.scheduleParser.parse(raw.classTime),
         source: { tab: raw.tab, collectedAt: generatedAt },
       };

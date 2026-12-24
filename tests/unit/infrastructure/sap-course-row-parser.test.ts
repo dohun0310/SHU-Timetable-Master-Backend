@@ -59,6 +59,7 @@ describe("SapCourseRowParser", () => {
       professors: ["홍길동"],
       classTime: "월 1교시 09:00-09:50",
       requirement: "필수",
+      qualification: "",
       courseName: "기독교의 이해",
       departmentName: "리나시타교양대학",
       majorNames: ["교양전공"],

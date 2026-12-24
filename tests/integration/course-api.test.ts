@@ -18,6 +18,7 @@ const course = (overrides: Partial<Course> = {}): Course => ({
   professors: ["홍길동"],
   credits: 3,
   hours: 3,
+  remote: false,
   schedule: {
     raw: "월 1교시 09:00-09:50",
     parseStatus: "PARSED",
@@ -77,6 +78,7 @@ const courses = [
     professors: ["강성현"],
     credits: 1,
     hours: 1,
+    remote: false,
     schedule: { raw: "", parseStatus: "NO_SCHEDULE", meetings: [] },
   }),
 ];

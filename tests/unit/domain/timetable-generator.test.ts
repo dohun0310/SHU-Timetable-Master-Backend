@@ -52,6 +52,7 @@ const course = (name: string, credits: number, meetings: CourseMeeting[]): Cours
     professors: [],
     credits,
     hours: credits,
+    remote: false,
     schedule: {
       raw: meetings.length > 0 ? "raw" : "",
       parseStatus: meetings.length > 0 ? "PARSED" : "NO_SCHEDULE",

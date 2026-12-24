@@ -11,6 +11,7 @@ export interface RawCourse {
   majorNames: string[];
   classTime: string;
   requirement: string;
+  qualification: string;
   courseName: string;
   departmentName: string | null;
   capacity: number | null;
