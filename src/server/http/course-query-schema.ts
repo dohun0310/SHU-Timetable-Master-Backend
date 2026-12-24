@@ -28,6 +28,11 @@ export const courseQuerySchema = z.object({
   endBefore: timeSchema.optional(),
   minCredits: z.coerce.number().nonnegative().optional(),
   maxCredits: z.coerce.number().nonnegative().optional(),
+  // "false"를 z.coerce.boolean()에 넘기면 true가 되므로 두 값만 받는다.
+  remote: z
+    .enum(["true", "false"])
+    .transform((value) => value === "true")
+    .optional(),
   page: z.coerce.number().int().min(1).default(1),
   size: z.coerce.number().int().min(1).max(100).default(20),
   sort: z.enum(courseSorts).default("name"),
@@ -45,6 +50,7 @@ export function toCourseQuery(input: z.infer<typeof courseQuerySchema>): CourseQ
     endBefore: input.endBefore,
     minCredits: input.minCredits,
     maxCredits: input.maxCredits,
+    remote: input.remote,
     page: input.page,
     size: input.size,
     sort: input.sort,

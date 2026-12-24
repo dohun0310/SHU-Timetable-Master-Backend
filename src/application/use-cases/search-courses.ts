@@ -17,6 +17,7 @@ export interface CourseQuery {
   endBefore?: string | undefined;
   minCredits?: number | undefined;
   maxCredits?: number | undefined;
+  remote?: boolean | undefined;
   page: number;
   size: number;
   sort: CourseSort;
@@ -93,6 +94,7 @@ export class SearchCourses {
     if (!overlaps(query.professors, course.professors)) return false;
     if (query.minCredits !== undefined && course.credits < query.minCredits) return false;
     if (query.maxCredits !== undefined && course.credits > query.maxCredits) return false;
+    if (query.remote !== undefined && course.remote !== query.remote) return false;
 
     const { meetings } = course.schedule;
 
