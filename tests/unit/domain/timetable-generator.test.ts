@@ -46,6 +46,7 @@ const course = (name: string, credits: number, meetings: CourseMeeting[]): Cours
     categoryLabel: "학과/전공",
     department: null,
     majors: [],
+    areas: [],
     courseCode: `C${sequence}`,
     classNumber: "001",
     name,

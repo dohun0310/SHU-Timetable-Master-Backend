@@ -24,6 +24,7 @@ const course = (tab: string, department: string | null): Course => {
     categoryLabel: "학과/전공",
     department: department ? { id: department, name: department } : null,
     majors: [],
+    areas: [],
     courseCode: `C${sequence}`,
     classNumber: "001",
     name: `강좌${sequence}`,
@@ -48,7 +49,7 @@ const catalog = (courses: Course[], semester: Semester = "SECOND"): CourseCatalo
       source: "https://example.com/sap",
       courseCount: courses.length,
     },
-    filters: { categories: [], departments: [], majors: [], professors: [], days: [] },
+    filters: { categories: [], departments: [], majors: [], professors: [], days: [], areas: [] },
     courses: courses.map((item) => ({ ...item, semester })),
   });
 

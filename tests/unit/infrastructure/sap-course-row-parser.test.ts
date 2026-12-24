@@ -53,6 +53,7 @@ describe("SapCourseRowParser", () => {
     expect(parser.parse(cells(), basic)).toEqual({
       category: "BASIC_LIBERAL_ARTS",
       tab: "기초교양",
+      areas: [],
       lectureType: "이론",
       passFail: false,
       courseCode: "GE61002",
@@ -70,6 +71,12 @@ describe("SapCourseRowParser", () => {
       practiceHours: 0,
       hours: 1,
     });
+  });
+
+  it("keeps the collection unit as the area", () => {
+    const course = parser.parse(cells(), { ...basic, area: "시민과 사회(기초학문)" });
+
+    expect(course.areas).toEqual(["시민과 사회(기초학문)"]);
   });
 
   it("reads 수강자격 as the qualification", () => {

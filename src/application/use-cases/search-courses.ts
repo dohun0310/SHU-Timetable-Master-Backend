@@ -11,6 +11,7 @@ export interface CourseQuery {
   categories?: CourseCategory[] | undefined;
   departmentIds?: string[] | undefined;
   majorIds?: string[] | undefined;
+  areaIds?: string[] | undefined;
   professors?: string[] | undefined;
   days?: Weekday[] | undefined;
   startAfter?: string | undefined;
@@ -88,6 +89,13 @@ export class SearchCourses {
       !overlaps(
         query.majorIds,
         course.majors.map((major) => major.id),
+      )
+    )
+      return false;
+    if (
+      !overlaps(
+        query.areaIds,
+        course.areas.map((area) => area.id),
       )
     )
       return false;

@@ -39,6 +39,7 @@ const course = (
   categoryLabel: "학과/전공",
   department: null,
   majors: [],
+  areas: [],
   courseCode: id.toUpperCase(),
   classNumber: "001",
   name,
@@ -77,7 +78,7 @@ const catalog = catalogSchema.parse({
     source: "https://example.com/sap",
     courseCount: courses.length,
   },
-  filters: { categories: [], departments: [], majors: [], professors: [], days: [] },
+  filters: { categories: [], departments: [], majors: [], professors: [], days: [], areas: [] },
   courses,
 });
 

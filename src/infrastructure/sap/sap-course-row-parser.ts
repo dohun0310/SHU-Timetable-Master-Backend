@@ -4,6 +4,7 @@ import type { CourseCategory } from "../../domain/schemas/catalog-schema.js";
 export interface SapCourseRowContext {
   tab: string;
   category: CourseCategory;
+  area?: string | undefined;
 }
 
 // 수집기가 셀을 canonicalHeaders 순서로 정렬해 넘긴다.
@@ -74,6 +75,7 @@ export class SapCourseRowParser {
     return {
       category: context.category,
       tab: context.tab,
+      areas: context.area ? [context.area] : [],
       lectureType: text(cells, columns.lectureType),
       passFail: text(cells, columns.passFail).length > 0,
       courseCode,
