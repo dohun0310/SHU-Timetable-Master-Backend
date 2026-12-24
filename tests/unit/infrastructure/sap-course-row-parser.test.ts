@@ -72,6 +72,12 @@ describe("SapCourseRowParser", () => {
     });
   });
 
+  it("reads 수강자격 as the qualification", () => {
+    expect(parser.parse(cells({ 수강자격: "비동시적원격수업" }), basic).qualification).toBe(
+      "비동시적원격수업",
+    );
+  });
+
   it("reads the department from 주관학과 and the major from 전공, not the other way round", () => {
     const course = parser.parse(cells({ 주관학과: "간호학과", 전공: "간호학전공" }), basic);
 
