@@ -78,7 +78,7 @@ const courses = [
     professors: ["강성현"],
     credits: 1,
     hours: 1,
-    remote: false,
+    remote: true,
     schedule: { raw: "", parseStatus: "NO_SCHEDULE", meetings: [] },
   }),
 ];
@@ -144,6 +144,24 @@ describe("GET /api/courses", () => {
       .get("/api/courses?endBefore=12:00")
       .expect(200)
       .expect(({ body }) => expect(body.total).toBe(2));
+  });
+
+  it("filters by remote class", async () => {
+    await request(app)
+      .get("/api/courses?remote=true")
+      .expect(200)
+      .expect(({ body }) =>
+        expect(body.courses.map((c: Course) => c.name)).toEqual(["기독교의 이해"]),
+      );
+
+    await request(app)
+      .get("/api/courses?remote=false")
+      .expect(200)
+      .expect(({ body }) => expect(body.total).toBe(2));
+  });
+
+  it("rejects a remote value other than true or false with 400", async () => {
+    await request(app).get("/api/courses?remote=yes").expect(400);
   });
 
   it("paginates", async () => {

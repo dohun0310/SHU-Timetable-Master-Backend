@@ -61,7 +61,7 @@ const cyberCourse = course({
   professors: ["강성현"],
   credits: 1,
   hours: 1,
-  remote: false,
+  remote: true,
   schedule: { raw: "", parseStatus: "NO_SCHEDULE", meetings: [] },
 });
 
@@ -228,6 +228,11 @@ describe("SearchCourses", () => {
   it("filters by credit range inclusively", () => {
     expect(namesOf(search.execute(query({ minCredits: 2, maxCredits: 2 })))).toEqual(["영어회화"]);
     expect(search.execute(query({ minCredits: 3 })).total).toBe(2);
+  });
+
+  it("filters by remote class", () => {
+    expect(namesOf(search.execute(query({ remote: true })))).toEqual(["기독교의 이해"]);
+    expect(search.execute(query({ remote: false })).total).toBe(3);
   });
 
   it("sorts by name and breaks ties by id so pages stay stable", () => {
