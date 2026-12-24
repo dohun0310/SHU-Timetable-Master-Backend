@@ -73,6 +73,12 @@ describe("SapCourseRowParser", () => {
     });
   });
 
+  it("keeps the collection unit as the area", () => {
+    const course = parser.parse(cells(), { ...basic, area: "시민과 사회(기초학문)" });
+
+    expect(course.areas).toEqual(["시민과 사회(기초학문)"]);
+  });
+
   it("reads 수강자격 as the qualification", () => {
     expect(parser.parse(cells({ 수강자격: "비동시적원격수업" }), basic).qualification).toBe(
       "비동시적원격수업",

@@ -127,6 +127,55 @@ describe("GenerateCourseCatalog", () => {
     expect(catalog.courses.map((course) => course.remote)).toEqual([true, true, true, true, false]);
   });
 
+  it("uses collected areas for core and micro degree courses", () => {
+    const catalog = new GenerateCourseCatalog({
+      idGenerator: new DefaultCourseIdGenerator(),
+      scheduleParser: new KoreanPeriodScheduleParser(),
+    }).execute({
+      academicYear: 2026,
+      semester: "SECOND",
+      sourceUrl: "https://example.com/sap",
+      rawCourses: [
+        rawCourse(),
+        rawCourse({
+          courseCode: "GE70001",
+          category: "CORE_LIBERAL_ARTS",
+          departmentName: "리나시타교양대학",
+          areas: ["시민과 사회(기초학문)"],
+        }),
+        rawCourse({
+          courseCode: "MD10001",
+          category: "MICRO_DEGREE",
+          departmentName: "마이크로디그리대학",
+          areas: ["스마트푸드테크", "베이커리, 카페 창업", "베이커리 카페 창업"],
+        }),
+        rawCourse({ courseCode: "GE61002", category: "BASIC_LIBERAL_ARTS", areas: [] }),
+      ],
+    });
+
+    expect(catalog.courses.map((course) => course.areas.map((area) => area.name))).toEqual([
+      [],
+      ["시민과 사회(기초학문)"],
+      ["스마트푸드테크", "베이커리, 카페 창업"],
+      [],
+    ]);
+    expect(catalog.filters.areas).toEqual([
+      {
+        id: "베이커리-카페-창업",
+        label: "베이커리, 카페 창업",
+        count: 1,
+        category: "MICRO_DEGREE",
+      },
+      { id: "스마트푸드테크", label: "스마트푸드테크", count: 1, category: "MICRO_DEGREE" },
+      {
+        id: "시민과-사회-기초학문",
+        label: "시민과 사회(기초학문)",
+        count: 1,
+        category: "CORE_LIBERAL_ARTS",
+      },
+    ]);
+  });
+
   it("rejects duplicate generated course IDs", () => {
     const generator = new GenerateCourseCatalog({
       idGenerator: new DefaultCourseIdGenerator(),

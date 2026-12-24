@@ -187,6 +187,37 @@ describe("ShinhanSapCourseCollector", () => {
     expect(finished.every((phase) => phase.courses > 0)).toBe(true);
   });
 
+  it("records the core area and the micro degree program each course was found in", async () => {
+    const page = fakePage();
+    const readRows = page.readRows;
+    let currentTab = 0;
+    const selectTab = page.selectTab;
+    page.selectTab = vi.fn(async (index: number) => {
+      currentTab = index;
+      return selectTab(index);
+    });
+    // 핵심교양 두 영역이 같은 강좌를 돌려준다. 중복 제거 뒤에도 두 영역이 모두 남아야 한다.
+    page.readRows = vi.fn(async () => (currentTab === 1 ? [rowFor("GE70001")] : readRows()));
+
+    const courses = await new ShinhanSapCourseCollector(page).collect();
+    const areasOf = (courseCode: string) =>
+      courses.find((course) => course.courseCode === courseCode)?.areas;
+
+    expect(areasOf("GE70001")).toEqual(["시민과 사회", "인간과 문화"]);
+    expect(areasOf("program-a")).toEqual(["과정 A"]);
+    expect(areasOf("GE61002")).toEqual([]);
+    expect(areasOf("dept-a")).toEqual([]);
+  });
+
+  it("does not mix areas from another category into a course found first elsewhere", async () => {
+    // 기본 가짜 페이지는 기초교양과 핵심교양 영역에서 같은 강좌를 돌려준다. 처음 찾은 기초교양을 따른다.
+    const courses = await new ShinhanSapCourseCollector(fakePage()).collect();
+    const basic = courses.find((course) => course.courseCode === "GE61002");
+
+    expect(basic?.category).toBe("BASIC_LIBERAL_ARTS");
+    expect(basic?.areas).toEqual([]);
+  });
+
   it("names the tab and the unit it was collecting when it fails", async () => {
     const page = fakePage();
     page.search = vi.fn(async () => {
