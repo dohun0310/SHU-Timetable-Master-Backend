@@ -59,6 +59,7 @@ describe("SapCourseRowParser", () => {
       professors: ["홍길동"],
       classTime: "월 1교시 09:00-09:50",
       requirement: "필수",
+      qualification: "",
       courseName: "기독교의 이해",
       departmentName: "리나시타교양대학",
       majorNames: ["교양전공"],
@@ -69,6 +70,12 @@ describe("SapCourseRowParser", () => {
       practiceHours: 0,
       hours: 1,
     });
+  });
+
+  it("reads 수강자격 as the qualification", () => {
+    expect(parser.parse(cells({ 수강자격: "비동시적원격수업" }), basic).qualification).toBe(
+      "비동시적원격수업",
+    );
   });
 
   it("reads the department from 주관학과 and the major from 전공, not the other way round", () => {

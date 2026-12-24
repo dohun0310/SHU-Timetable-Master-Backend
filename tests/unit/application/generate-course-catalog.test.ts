@@ -15,6 +15,7 @@ const rawCourse = (overrides: Partial<RawCourse> = {}): RawCourse => ({
   majorNames: ["소프트웨어학과"],
   classTime: "월 1교시 09:00-09:50 (은혜관-2220-강의실)월 2교시 10:00-10:50 (은혜관-2220-강의실)",
   requirement: "전필",
+  qualification: "",
   courseName: "소프트웨어개론",
   departmentName: "소프트웨어학과",
   capacity: 30,
@@ -99,6 +100,30 @@ describe("GenerateCourseCatalog", () => {
 
     expect(catalog.courses[0]?.schedule.meetings).toHaveLength(2);
     expect(catalog.filters.days).toEqual([{ id: "MONDAY", label: "월", count: 1 }]);
+  });
+
+  it("marks a course as remote when 수강자격 mentions 원격수업 or 온라인 과목", () => {
+    const catalog = new GenerateCourseCatalog({
+      idGenerator: new DefaultCourseIdGenerator(),
+      scheduleParser: new KoreanPeriodScheduleParser(),
+    }).execute({
+      academicYear: 2026,
+      semester: "SECOND",
+      sourceUrl: "https://example.com/sap",
+      rawCourses: [
+        rawCourse({ qualification: "원격수업 / 전체학년", classTime: "" }),
+        rawCourse({ courseCode: "SW1002", qualification: "비동시적원격수업", classTime: "" }),
+        rawCourse({ courseCode: "SW1003", qualification: "동시적원격수업" }),
+        rawCourse({
+          courseCode: "SW1004",
+          qualification: "뷰티패션콘텐츠학과 / 석사과정 / 한국어 강의 / 온라인 과목",
+          classTime: "",
+        }),
+        rawCourse({ courseCode: "SW1005", qualification: "간호학(주) [ 1학년 ]", classTime: "" }),
+      ],
+    });
+
+    expect(catalog.courses.map((course) => course.remote)).toEqual([true, true, true, true, false]);
   });
 
   it("rejects duplicate generated course IDs", () => {

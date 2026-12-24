@@ -30,6 +30,7 @@ const course = (tab: string, department: string | null): Course => {
     professors: [],
     credits: 3,
     hours: 3,
+    remote: false,
     schedule: { raw: "", parseStatus: "NO_SCHEDULE", meetings: [] },
     source: { tab, collectedAt: "2026-07-12T00:00:00.000Z" },
   };

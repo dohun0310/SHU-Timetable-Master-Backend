@@ -63,6 +63,7 @@ export const courseSchema = z.object({
   professors: z.array(z.string().min(1)),
   credits: z.number().nonnegative(),
   hours: z.number().nonnegative(),
+  remote: z.boolean(),
   schedule: courseScheduleSchema,
   source: z.object({
     tab: z.string().min(1),

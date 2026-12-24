@@ -16,6 +16,7 @@ const course = {
   professors: ["홍길동"],
   credits: 3,
   hours: 3,
+  remote: false,
   schedule: {
     raw: "월 1-2",
     parseStatus: "PARSED",
