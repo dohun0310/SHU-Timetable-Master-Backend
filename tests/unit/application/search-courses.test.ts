@@ -23,6 +23,7 @@ const course = (overrides: Partial<Course> = {}): Course => ({
   categoryLabel: "학과/전공",
   department: { id: "소프트웨어학과", name: "소프트웨어학과" },
   majors: [{ id: "소프트웨어학과", name: "소프트웨어학과" }],
+  areas: [],
   courseCode: "SW1001",
   classNumber: "001",
   name: "자료구조",
@@ -94,7 +95,7 @@ const catalogOf = (of: Course[]) =>
       source: "https://example.com/sap",
       courseCount: of.length,
     },
-    filters: { categories: [], departments: [], majors: [], professors: [], days: [] },
+    filters: { categories: [], departments: [], majors: [], professors: [], days: [], areas: [] },
     courses: of,
   });
 

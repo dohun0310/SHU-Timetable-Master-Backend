@@ -12,6 +12,7 @@ const course = (overrides: Partial<Course> = {}): Course => ({
   categoryLabel: "학과/전공",
   department: { id: "소프트웨어학과", name: "소프트웨어학과" },
   majors: [{ id: "소프트웨어학과", name: "소프트웨어학과" }],
+  areas: [],
   courseCode: "SW1001",
   classNumber: "001",
   name: "자료구조",
@@ -97,6 +98,7 @@ const catalog = catalogSchema.parse({
     majors: [],
     professors: [{ id: "홍길동", label: "홍길동", count: 1 }],
     days: [{ id: "MONDAY", label: "월", count: 1 }],
+    areas: [],
   },
   courses,
 });

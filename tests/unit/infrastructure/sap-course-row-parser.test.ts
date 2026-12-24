@@ -53,6 +53,7 @@ describe("SapCourseRowParser", () => {
     expect(parser.parse(cells(), basic)).toEqual({
       category: "BASIC_LIBERAL_ARTS",
       tab: "기초교양",
+      areas: [],
       lectureType: "이론",
       passFail: false,
       courseCode: "GE61002",

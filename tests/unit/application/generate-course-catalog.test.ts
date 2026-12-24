@@ -8,6 +8,7 @@ import type { RawCourse } from "../../../src/application/ports/course-source.js"
 const rawCourse = (overrides: Partial<RawCourse> = {}): RawCourse => ({
   category: "MAJOR",
   tab: "학과/전공",
+  areas: [],
   lectureType: "",
   passFail: false,
   courseCode: "SW1001",
