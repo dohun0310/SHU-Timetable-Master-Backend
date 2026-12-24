@@ -45,6 +45,7 @@ const courses = [
     id: "2026-second-ge70011-001-리나시타교양대학",
     category: "CORE_LIBERAL_ARTS",
     categoryLabel: "핵심교양",
+    areas: [{ id: "시민과-사회", name: "시민과 사회" }],
     department: { id: "리나시타교양대학", name: "리나시타교양대학" },
     majors: [{ id: "리나시타교양대학", name: "리나시타교양대학" }],
     courseCode: "GE70011",
@@ -146,6 +147,13 @@ describe("GET /api/courses", () => {
       .get("/api/courses?endBefore=12:00")
       .expect(200)
       .expect(({ body }) => expect(body.total).toBe(2));
+  });
+
+  it("filters by area", async () => {
+    await request(app)
+      .get(`/api/courses?category=CORE_LIBERAL_ARTS&area=${encodeURIComponent("시민과-사회")}`)
+      .expect(200)
+      .expect(({ body }) => expect(body.courses.map((c: Course) => c.name)).toEqual(["영어회화"]));
   });
 
   it("filters by remote class", async () => {

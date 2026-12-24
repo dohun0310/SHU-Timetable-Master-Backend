@@ -174,6 +174,33 @@ describe("SearchCourses", () => {
     expect(namesOf(team.execute(query({ keyword: "여우석" })))).toEqual(["간호실습"]);
   });
 
+  it("finds a course by any one of the areas it belongs to within a category", () => {
+    const programs = new SearchCourses(
+      catalogOf([
+        course({
+          id: "md-001",
+          name: "푸드테크개론",
+          category: "MICRO_DEGREE",
+          areas: [
+            { id: "스마트푸드테크", name: "스마트푸드테크" },
+            { id: "베이커리-카페-창업", name: "베이커리, 카페 창업" },
+          ],
+        }),
+        course({ id: "major-001", name: "자료구조" }),
+      ]),
+    );
+
+    expect(
+      namesOf(
+        programs.execute(query({ categories: ["MICRO_DEGREE"], areaIds: ["스마트푸드테크"] })),
+      ),
+    ).toEqual(["푸드테크개론"]);
+    expect(namesOf(programs.execute(query({ areaIds: ["베이커리-카페-창업"] })))).toEqual([
+      "푸드테크개론",
+    ]);
+    expect(programs.execute(query({ areaIds: ["없는-분야"] })).total).toBe(0);
+  });
+
   it("finds a course by any one of the majors it belongs to", () => {
     const shared = new SearchCourses(
       catalogOf([
