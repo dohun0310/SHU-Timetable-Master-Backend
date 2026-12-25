@@ -23,12 +23,14 @@ const course = (overrides: Partial<Course> = {}): Course => ({
   categoryLabel: "학과/전공",
   department: { id: "소프트웨어학과", name: "소프트웨어학과" },
   majors: [{ id: "소프트웨어학과", name: "소프트웨어학과" }],
+  areas: [],
   courseCode: "SW1001",
   classNumber: "001",
   name: "자료구조",
   professors: ["홍길동"],
   credits: 3,
   hours: 3,
+  remote: false,
   schedule: {
     raw: "월 1교시 09:00-09:50",
     parseStatus: "PARSED",
@@ -60,6 +62,7 @@ const cyberCourse = course({
   professors: ["강성현"],
   credits: 1,
   hours: 1,
+  remote: true,
   schedule: { raw: "", parseStatus: "NO_SCHEDULE", meetings: [] },
 });
 
@@ -92,7 +95,7 @@ const catalogOf = (of: Course[]) =>
       source: "https://example.com/sap",
       courseCount: of.length,
     },
-    filters: { categories: [], departments: [], majors: [], professors: [], days: [] },
+    filters: { categories: [], departments: [], majors: [], professors: [], days: [], areas: [] },
     courses: of,
   });
 
@@ -171,6 +174,33 @@ describe("SearchCourses", () => {
     expect(namesOf(team.execute(query({ keyword: "여우석" })))).toEqual(["간호실습"]);
   });
 
+  it("finds a course by any one of the areas it belongs to within a category", () => {
+    const programs = new SearchCourses(
+      catalogOf([
+        course({
+          id: "md-001",
+          name: "푸드테크개론",
+          category: "MICRO_DEGREE",
+          areas: [
+            { id: "스마트푸드테크", name: "스마트푸드테크" },
+            { id: "베이커리-카페-창업", name: "베이커리, 카페 창업" },
+          ],
+        }),
+        course({ id: "major-001", name: "자료구조" }),
+      ]),
+    );
+
+    expect(
+      namesOf(
+        programs.execute(query({ categories: ["MICRO_DEGREE"], areaIds: ["스마트푸드테크"] })),
+      ),
+    ).toEqual(["푸드테크개론"]);
+    expect(namesOf(programs.execute(query({ areaIds: ["베이커리-카페-창업"] })))).toEqual([
+      "푸드테크개론",
+    ]);
+    expect(programs.execute(query({ areaIds: ["없는-분야"] })).total).toBe(0);
+  });
+
   it("finds a course by any one of the majors it belongs to", () => {
     const shared = new SearchCourses(
       catalogOf([
@@ -226,6 +256,11 @@ describe("SearchCourses", () => {
   it("filters by credit range inclusively", () => {
     expect(namesOf(search.execute(query({ minCredits: 2, maxCredits: 2 })))).toEqual(["영어회화"]);
     expect(search.execute(query({ minCredits: 3 })).total).toBe(2);
+  });
+
+  it("filters by remote class", () => {
+    expect(namesOf(search.execute(query({ remote: true })))).toEqual(["기독교의 이해"]);
+    expect(search.execute(query({ remote: false })).total).toBe(3);
   });
 
   it("sorts by name and breaks ties by id so pages stay stable", () => {

@@ -11,12 +11,14 @@ export interface CourseQuery {
   categories?: CourseCategory[] | undefined;
   departmentIds?: string[] | undefined;
   majorIds?: string[] | undefined;
+  areaIds?: string[] | undefined;
   professors?: string[] | undefined;
   days?: Weekday[] | undefined;
   startAfter?: string | undefined;
   endBefore?: string | undefined;
   minCredits?: number | undefined;
   maxCredits?: number | undefined;
+  remote?: boolean | undefined;
   page: number;
   size: number;
   sort: CourseSort;
@@ -90,9 +92,17 @@ export class SearchCourses {
       )
     )
       return false;
+    if (
+      !overlaps(
+        query.areaIds,
+        course.areas.map((area) => area.id),
+      )
+    )
+      return false;
     if (!overlaps(query.professors, course.professors)) return false;
     if (query.minCredits !== undefined && course.credits < query.minCredits) return false;
     if (query.maxCredits !== undefined && course.credits > query.maxCredits) return false;
+    if (query.remote !== undefined && course.remote !== query.remote) return false;
 
     const { meetings } = course.schedule;
 

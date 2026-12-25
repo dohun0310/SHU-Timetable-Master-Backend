@@ -4,6 +4,7 @@ import type { CourseCategory } from "../../domain/schemas/catalog-schema.js";
 export interface SapCourseRowContext {
   tab: string;
   category: CourseCategory;
+  area?: string | undefined;
 }
 
 // 수집기가 셀을 canonicalHeaders 순서로 정렬해 넘긴다.
@@ -19,6 +20,7 @@ const columns = {
   majorName: 7, // 전공
   capacity: 8, // 정원
   classNumber: 9, // 분반
+  qualification: 10, // 수강자격
   creditHours: 14, // 학점/이론/실습
   courseName: 15, // 과목명
 } as const;
@@ -73,6 +75,7 @@ export class SapCourseRowParser {
     return {
       category: context.category,
       tab: context.tab,
+      areas: context.area ? [context.area] : [],
       lectureType: text(cells, columns.lectureType),
       passFail: text(cells, columns.passFail).length > 0,
       courseCode,
@@ -82,6 +85,7 @@ export class SapCourseRowParser {
       // 강의시간은 줄 구분을 그대로 지킨다. 한 줄이 한 교시다.
       classTime: text(cells, columns.classTime),
       requirement: text(cells, columns.requirement),
+      qualification: text(cells, columns.qualification),
       courseName: text(cells, columns.courseName),
       capacity: nullableNumber(cells, columns.capacity),
       classNumber: text(cells, columns.classNumber),

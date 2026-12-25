@@ -1,5 +1,6 @@
 import type { RawCourse } from "../ports/course-source.js";
 import type {
+  AreaFilter,
   CatalogFilter,
   Course,
   CourseCatalog,
@@ -51,6 +52,38 @@ function createFilters(values: Array<{ id: string; label: string }>): CatalogFil
   return [...counts.values()].sort((left, right) => left.label.localeCompare(right.label, "ko"));
 }
 
+// SAP은 원격수업을 강의유형이 아니라 수강자격에 적는다. 학부는 "원격수업", "비동시적원격수업",
+// "동시적원격수업"으로, 대학원은 "온라인 과목"으로 적는다.
+const remoteMarkers = ["원격수업", "온라인 과목"];
+
+function isRemote(raw: RawCourse): boolean {
+  return remoteMarkers.some((marker) => raw.qualification.includes(marker));
+}
+
+// 이름이 달라도 정규화한 id가 같으면 한 분야로 본다. 그래야 필터에서 한 강좌를 두 번 세지 않는다.
+function areasOf(raw: RawCourse): Course["areas"] {
+  const areas = new Map<string, Course["areas"][number]>();
+  for (const name of raw.areas) {
+    const area = organization(name);
+    if (area && !areas.has(area.id)) areas.set(area.id, area);
+  }
+  return [...areas.values()];
+}
+
+// 같은 이름의 분야가 다른 이수구분에 있을 수 있으므로 이수구분과 함께 센다.
+function createAreaFilters(courses: Course[]): AreaFilter[] {
+  const counts = new Map<string, AreaFilter>();
+  for (const course of courses) {
+    for (const area of course.areas) {
+      const key = `${course.category}|${area.id}`;
+      const current = counts.get(key);
+      if (current) current.count += 1;
+      else counts.set(key, { id: area.id, label: area.name, count: 1, category: course.category });
+    }
+  }
+  return [...counts.values()].sort((left, right) => left.label.localeCompare(right.label, "ko"));
+}
+
 // 강의실이 둘이면 같은 요일에 meeting이 둘 생긴다. 요일 필터는 강좌 수를 세야 하므로 요일별로 한 번만 센다.
 function distinctDays(course: Course): Array<{ id: string; label: string }> {
   const days = new Map<string, { id: string; label: string }>();
@@ -89,12 +122,14 @@ export class GenerateCourseCatalog {
         categoryLabel: categoryLabels[raw.category],
         department,
         majors,
+        areas: areasOf(raw),
         courseCode: raw.courseCode,
         classNumber: raw.classNumber,
         name: raw.courseName,
         professors: raw.professors,
         credits: raw.credits,
         hours: raw.hours,
+        remote: isRemote(raw),
         schedule: this.dependencies.scheduleParser.parse(raw.classTime),
         source: { tab: raw.tab, collectedAt: generatedAt },
       };
@@ -130,6 +165,7 @@ export class GenerateCourseCatalog {
           ),
         ),
         days: createFilters(courses.flatMap(distinctDays)),
+        areas: createAreaFilters(courses),
       },
       courses,
     });

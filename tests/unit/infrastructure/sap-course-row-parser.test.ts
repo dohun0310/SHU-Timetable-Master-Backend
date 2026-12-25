@@ -53,12 +53,14 @@ describe("SapCourseRowParser", () => {
     expect(parser.parse(cells(), basic)).toEqual({
       category: "BASIC_LIBERAL_ARTS",
       tab: "기초교양",
+      areas: [],
       lectureType: "이론",
       passFail: false,
       courseCode: "GE61002",
       professors: ["홍길동"],
       classTime: "월 1교시 09:00-09:50",
       requirement: "필수",
+      qualification: "",
       courseName: "기독교의 이해",
       departmentName: "리나시타교양대학",
       majorNames: ["교양전공"],
@@ -69,6 +71,18 @@ describe("SapCourseRowParser", () => {
       practiceHours: 0,
       hours: 1,
     });
+  });
+
+  it("keeps the collection unit as the area", () => {
+    const course = parser.parse(cells(), { ...basic, area: "시민과 사회(기초학문)" });
+
+    expect(course.areas).toEqual(["시민과 사회(기초학문)"]);
+  });
+
+  it("reads 수강자격 as the qualification", () => {
+    expect(parser.parse(cells({ 수강자격: "비동시적원격수업" }), basic).qualification).toBe(
+      "비동시적원격수업",
+    );
   });
 
   it("reads the department from 주관학과 and the major from 전공, not the other way round", () => {

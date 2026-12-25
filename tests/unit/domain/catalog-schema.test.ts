@@ -10,12 +10,14 @@ const course = {
   categoryLabel: "전공",
   department: { id: "computer-engineering", name: "컴퓨터공학과" },
   majors: [],
+  areas: [],
   courseCode: "CSE101",
   classNumber: "01",
   name: "프로그래밍기초",
   professors: ["홍길동"],
   credits: 3,
   hours: 3,
+  remote: false,
   schedule: {
     raw: "월 1-2",
     parseStatus: "PARSED",
@@ -48,6 +50,7 @@ const catalog = {
     majors: [],
     professors: [{ id: "홍길동", label: "홍길동", count: 1 }],
     days: [{ id: "MONDAY", label: "월", count: 1 }],
+    areas: [],
   },
   courses: [course],
 };

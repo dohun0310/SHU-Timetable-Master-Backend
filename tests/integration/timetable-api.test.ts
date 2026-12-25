@@ -39,12 +39,14 @@ const course = (
   categoryLabel: "학과/전공",
   department: null,
   majors: [],
+  areas: [],
   courseCode: id.toUpperCase(),
   classNumber: "001",
   name,
   professors: [],
   credits,
   hours: credits,
+  remote: false,
   schedule: {
     raw: meetings.length > 0 ? "raw" : "",
     parseStatus: meetings.length > 0 ? "PARSED" : "NO_SCHEDULE",
@@ -76,7 +78,7 @@ const catalog = catalogSchema.parse({
     source: "https://example.com/sap",
     courseCount: courses.length,
   },
-  filters: { categories: [], departments: [], majors: [], professors: [], days: [] },
+  filters: { categories: [], departments: [], majors: [], professors: [], days: [], areas: [] },
   courses,
 });
 

@@ -24,12 +24,14 @@ const course = (tab: string, department: string | null): Course => {
     categoryLabel: "학과/전공",
     department: department ? { id: department, name: department } : null,
     majors: [],
+    areas: [],
     courseCode: `C${sequence}`,
     classNumber: "001",
     name: `강좌${sequence}`,
     professors: [],
     credits: 3,
     hours: 3,
+    remote: false,
     schedule: { raw: "", parseStatus: "NO_SCHEDULE", meetings: [] },
     source: { tab, collectedAt: "2026-07-12T00:00:00.000Z" },
   };
@@ -47,7 +49,7 @@ const catalog = (courses: Course[], semester: Semester = "SECOND"): CourseCatalo
       source: "https://example.com/sap",
       courseCount: courses.length,
     },
-    filters: { categories: [], departments: [], majors: [], professors: [], days: [] },
+    filters: { categories: [], departments: [], majors: [], professors: [], days: [], areas: [] },
     courses: courses.map((item) => ({ ...item, semester })),
   });
 

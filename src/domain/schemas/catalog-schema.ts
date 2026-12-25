@@ -57,12 +57,15 @@ export const courseSchema = z.object({
   department: organizationSchema.nullable(),
   // 한 강좌가 여러 전공에 걸치고 여러 교수가 가르칠 수 있다. 주관학과는 언제나 하나다.
   majors: z.array(organizationSchema),
+  // 이수구분 안의 분야를 담는다. 핵심교양은 영역이고 마이크로디그리는 과정이다. 학과는 department로 거른다.
+  areas: z.array(organizationSchema),
   courseCode: z.string().min(1),
   classNumber: z.string().min(1),
   name: z.string().min(1),
   professors: z.array(z.string().min(1)),
   credits: z.number().nonnegative(),
   hours: z.number().nonnegative(),
+  remote: z.boolean(),
   schedule: courseScheduleSchema,
   source: z.object({
     tab: z.string().min(1),
@@ -75,6 +78,8 @@ export const catalogFilterSchema = z.object({
   label: z.string().min(1),
   count: z.number().int().nonnegative(),
 });
+
+export const areaFilterSchema = catalogFilterSchema.extend({ category: courseCategorySchema });
 
 export const catalogSchema = z
   .object({
@@ -91,6 +96,7 @@ export const catalogSchema = z
       majors: z.array(catalogFilterSchema),
       professors: z.array(catalogFilterSchema),
       days: z.array(catalogFilterSchema),
+      areas: z.array(areaFilterSchema),
     }),
     courses: z.array(courseSchema),
   })
@@ -119,4 +125,5 @@ export const catalogSchema = z
 export type CourseCategory = z.infer<typeof courseCategorySchema>;
 export type Course = z.infer<typeof courseSchema>;
 export type CatalogFilter = z.infer<typeof catalogFilterSchema>;
+export type AreaFilter = z.infer<typeof areaFilterSchema>;
 export type CourseCatalog = z.infer<typeof catalogSchema>;

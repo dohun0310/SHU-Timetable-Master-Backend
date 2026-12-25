@@ -14,7 +14,7 @@ const validCatalog = catalogSchema.parse({
     source: "https://example.com/sap",
     courseCount: 0,
   },
-  filters: { categories: [], departments: [], majors: [], professors: [], days: [] },
+  filters: { categories: [], departments: [], majors: [], professors: [], days: [], areas: [] },
   courses: [],
 });
 

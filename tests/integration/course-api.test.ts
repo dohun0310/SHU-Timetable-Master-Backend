@@ -12,12 +12,14 @@ const course = (overrides: Partial<Course> = {}): Course => ({
   categoryLabel: "학과/전공",
   department: { id: "소프트웨어학과", name: "소프트웨어학과" },
   majors: [{ id: "소프트웨어학과", name: "소프트웨어학과" }],
+  areas: [],
   courseCode: "SW1001",
   classNumber: "001",
   name: "자료구조",
   professors: ["홍길동"],
   credits: 3,
   hours: 3,
+  remote: false,
   schedule: {
     raw: "월 1교시 09:00-09:50",
     parseStatus: "PARSED",
@@ -43,6 +45,7 @@ const courses = [
     id: "2026-second-ge70011-001-리나시타교양대학",
     category: "CORE_LIBERAL_ARTS",
     categoryLabel: "핵심교양",
+    areas: [{ id: "시민과-사회", name: "시민과 사회" }],
     department: { id: "리나시타교양대학", name: "리나시타교양대학" },
     majors: [{ id: "리나시타교양대학", name: "리나시타교양대학" }],
     courseCode: "GE70011",
@@ -77,6 +80,7 @@ const courses = [
     professors: ["강성현"],
     credits: 1,
     hours: 1,
+    remote: true,
     schedule: { raw: "", parseStatus: "NO_SCHEDULE", meetings: [] },
   }),
 ];
@@ -95,6 +99,7 @@ const catalog = catalogSchema.parse({
     majors: [],
     professors: [{ id: "홍길동", label: "홍길동", count: 1 }],
     days: [{ id: "MONDAY", label: "월", count: 1 }],
+    areas: [],
   },
   courses,
 });
@@ -142,6 +147,31 @@ describe("GET /api/courses", () => {
       .get("/api/courses?endBefore=12:00")
       .expect(200)
       .expect(({ body }) => expect(body.total).toBe(2));
+  });
+
+  it("filters by area", async () => {
+    await request(app)
+      .get(`/api/courses?category=CORE_LIBERAL_ARTS&area=${encodeURIComponent("시민과-사회")}`)
+      .expect(200)
+      .expect(({ body }) => expect(body.courses.map((c: Course) => c.name)).toEqual(["영어회화"]));
+  });
+
+  it("filters by remote class", async () => {
+    await request(app)
+      .get("/api/courses?remote=true")
+      .expect(200)
+      .expect(({ body }) =>
+        expect(body.courses.map((c: Course) => c.name)).toEqual(["기독교의 이해"]),
+      );
+
+    await request(app)
+      .get("/api/courses?remote=false")
+      .expect(200)
+      .expect(({ body }) => expect(body.total).toBe(2));
+  });
+
+  it("rejects a remote value other than true or false with 400", async () => {
+    await request(app).get("/api/courses?remote=yes").expect(400);
   });
 
   it("paginates", async () => {

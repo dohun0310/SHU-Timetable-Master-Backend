@@ -66,7 +66,7 @@ export class ShinhanSapCourseCollector implements CourseSource {
 
     await this.runPhase(tabs.basic, 1, courses, async () => {
       await this.page.selectTab(tabs.basic.index);
-      await this.searchAndAppend(this.page, tabs.basic, courses, 10_000);
+      await this.searchAndAppend(this.page, tabs.basic, courses, { timeoutMs: 10_000 });
     });
 
     await this.runPhase(tabs.coreByArea, 2, courses, () => this.collectCoreAreas(courses));
@@ -119,7 +119,7 @@ export class ShinhanSapCourseCollector implements CourseSource {
       const collected = await this.step(`${tabs.coreByArea.label} > ${area.label}`, async () => {
         const rows: RawCourse[] = [];
         await this.page.selectFilterOption(0, area.key);
-        await this.searchAndAppend(this.page, tabs.coreByArea, rows);
+        await this.searchAndAppend(this.page, tabs.coreByArea, rows, { area: area.label });
         return rows;
       });
 
@@ -200,7 +200,7 @@ export class ShinhanSapCourseCollector implements CourseSource {
           await page.selectFilterOption(0, job.type.key);
           await page.listFilterOptions(1);
           await page.selectFilterOption(1, job.program.key);
-          await this.searchAndAppend(page, tabs.microDegree, rows);
+          await this.searchAndAppend(page, tabs.microDegree, rows, { area: job.program.label });
           return rows;
         }),
       (job, rows, finished, total) =>
@@ -259,16 +259,21 @@ export class ShinhanSapCourseCollector implements CourseSource {
     page: SapCollectionPage,
     tab: TabDefinition,
     target: RawCourse[],
-    timeoutMs?: number,
+    options: { timeoutMs?: number; area?: string } = {},
   ): Promise<void> {
-    const completed = await page.search(timeoutMs);
+    const completed = await page.search(options.timeoutMs);
     if (!completed) return;
-    this.appendRows(tab, target, await page.readRows());
+    this.appendRows(tab, target, await page.readRows(), options.area);
   }
 
-  private appendRows(tab: TabDefinition, target: RawCourse[], rows: string[][]): void {
+  private appendRows(
+    tab: TabDefinition,
+    target: RawCourse[],
+    rows: string[][],
+    area?: string,
+  ): void {
     for (const row of rows) {
-      target.push(this.parser.parse(row, { tab: tab.label, category: tab.category }));
+      target.push(this.parser.parse(row, { tab: tab.label, category: tab.category, area }));
     }
   }
 
@@ -288,7 +293,15 @@ export class ShinhanSapCourseCollector implements CourseSource {
     const unique = new Map<string, RawCourse>();
     for (const course of courses) {
       const key = [course.courseCode, course.classNumber, course.departmentName ?? ""].join("|");
-      if (!unique.has(key)) unique.set(key, course);
+      const found = unique.get(key);
+      // 한 강좌가 같은 이수구분의 여러 영역이나 과정에 나오면 처음 찾은 행을 남기고 조회 단위만 더한다.
+      // 이수구분이 다르면 처음 찾은 이수구분을 따르므로 다른 이수구분의 분야는 섞지 않는다.
+      if (found) {
+        if (found.category !== course.category) continue;
+        for (const area of course.areas) if (!found.areas.includes(area)) found.areas.push(area);
+      } else {
+        unique.set(key, { ...course, areas: [...course.areas] });
+      }
     }
     return [...unique.values()];
   }
